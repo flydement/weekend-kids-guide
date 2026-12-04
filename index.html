@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>周末去哪里遛娃 · 城市亲子出游图鉴（深圳首发 · 多城可扩展）</title>
+  <meta
+    name="description"
+    content="周末去哪里遛娃：以深圳为首发城市并支持持续扩展多城市的亮色亲子出游检索图鉴。按娃的年龄、片区、室内外玩法与母婴设施精准筛选，支持收藏规划周末行程、生成分享卡发给宝爸宝妈，以及发布去玩的实景照片。"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 顶部导航 -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <button id="brandHomeBtn" class="brand-logo" type="button" aria-label="返回首页">
+          <span class="brand-mark" aria-hidden="true">🪁</span>
+          <span>周末去哪里遛娃</span>
+        </button>
+        <button id="citySwitcherBtn" class="city-trigger" type="button" title="切换或新增城市">
+          <span>📍</span>
+          <span id="currentCityLabel">深圳</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+
+      <nav class="main-nav" aria-label="主导航">
+        <button class="nav-tab is-active" data-view="explore" type="button">
+          🗺️ 去哪玩
+        </button>
+        <button class="nav-tab" data-view="photos" type="button">
+          📸 实景墙 <span id="navPhotoCount" class="nav-badge">0</span>
+        </button>
+        <button class="nav-tab" data-view="saved" type="button">
+          ❤️ 遛娃清单 <span id="navSavedCount" class="nav-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="openUploadPhotoBtn" class="btn btn-mint btn-sm" type="button">
+          📷 发实景照
+        </button>
+        <button id="openAddSpotBtn" class="btn btn-outline btn-sm btn-hide-mobile" type="button">
+          ➕ 补充地点
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- ==================== 视图一：探索检索 ==================== -->
+    <section id="view-explore" class="view-panel is-active" aria-label="遛娃地点检索">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <h1 id="heroTitle" class="hero-title">深圳周末去哪里遛娃？</h1>
+          <p id="heroSubtitle" class="hero-subtitle">
+            按娃的年龄、天气冷暖、片区和带娃设施 3 秒锁定好去处——清楚知道去哪玩、玩什么、几岁最合适，还能保存发给同城宝爸宝妈。
+          </p>
+
+          <div class="search-bar-wrap" role="search">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              id="searchInput"
+              class="search-input"
+              type="search"
+              placeholder="搜地点、片区或玩法：如 挖沙 / 免费 / 室内空调 / 地铁直达 / 恐龙..."
+              autocomplete="off"
+            />
+            <button id="clearSearchBtn" class="search-clear" type="button" aria-label="清空搜索">✕</button>
+          </div>
+
+          <div class="hot-keywords" aria-label="热门关键词">
+            <span class="hot-label">热搜：</span>
+            <button class="hot-chip" data-keyword="挖沙" type="button">🏖️ 挖沙看海</button>
+            <button class="hot-chip" data-keyword="空调" type="button">❄️ 室内吹空调</button>
+            <button class="hot-chip" data-keyword="推车" type="button">👶 推车友好</button>
+            <button class="hot-chip" data-keyword="动物" type="button">🦙 喂小动物</button>
+            <button class="hot-chip" data-keyword="免费" type="button">🎟️ 免费放电</button>
+            <button class="hot-chip" data-keyword="科技馆" type="button">🔭 科普研学</button>
+          </div>
+
+          <div class="hero-quick-actions">
+            <button id="openPickerBtn" class="btn btn-primary" type="button">
+              🎲 纠结去哪？帮我挑一个
+            </button>
+            <button id="heroShareListBtn" class="btn btn-soft" type="button">
+              📤 分享当前推荐给宝爸宝妈
+            </button>
+            <button id="heroSwitchCityBtn" class="btn btn-outline" type="button">
+              🏙️ 切换 / 扩展更多城市
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-visual-stack" aria-hidden="true">
+          <div class="hero-photo-tile is-tall">
+            <img src="assets/sz_bay_park.jpg" alt="深圳湾公园海滨亲子骑行草坪" />
+            <span class="hero-photo-cap">🌊 深圳湾公园 · 全龄免费</span>
+          </div>
+          <div class="hero-photo-tile">
+            <img src="assets/sz_science_museum.jpg" alt="深圳科技馆互动展厅" />
+            <span class="hero-photo-cap">🔭 光明科技馆</span>
+          </div>
+          <div class="hero-photo-tile">
+            <img src="assets/sz_beach_sand.jpg" alt="大鹏白沙滩亲子挖沙" />
+            <span class="hero-photo-cap">🏖️ 桔钓沙挖沙</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 多维筛选器 -->
+      <div class="filter-panel" aria-label="筛选条件">
+        <div class="filter-row">
+          <div class="filter-row-label">多大的娃</div>
+          <div id="ageFilterList" class="chip-list"></div>
+        </div>
+        <div class="filter-row">
+          <div class="filter-row-label">玩什么</div>
+          <div id="categoryFilterList" class="chip-list"></div>
+        </div>
+        <div class="filter-row">
+          <div class="filter-row-label">所在片区</div>
+          <div id="districtFilterList" class="chip-list"></div>
+        </div>
+        <div class="filter-row">
+          <div class="filter-row-label">宝妈刚需</div>
+          <div id="amenityFilterList" class="chip-list"></div>
+        </div>
+      </div>
+
+      <!-- 结果工具栏 -->
+      <div class="results-toolbar">
+        <div id="resultsSummary" class="results-summary"></div>
+        <div class="toolbar-right">
+          <button id="resetFiltersBtn" class="btn btn-ghost btn-sm" type="button">↺ 重置筛选</button>
+          <select id="sortSelect" class="sort-select" aria-label="排序方式">
+            <option value="rating">好评优先</option>
+            <option value="free">免费优先</option>
+            <option value="photos">实景照最多</option>
+            <option value="newest">最新收录</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 地点列表 -->
+      <div id="spotsGrid" class="spots-grid"></div>
+    </section>
+
+    <!-- ==================== 视图二：实景照片墙 ==================== -->
+    <section id="view-photos" class="view-panel" aria-label="宝爸宝妈实景照片墙">
+      <div class="section-banner">
+        <div>
+          <h2>📸 宝爸宝妈去玩的实景照片墙</h2>
+          <p>真实实拍不踩坑！看看大家本周末刚拍的现场人流、树荫与玩法，也欢迎晒出你带娃打卡的实景照片。</p>
+        </div>
+        <button id="bannerUploadPhotoBtn" class="btn btn-mint" type="button">
+          📷 发布我的遛娃实景照
+        </button>
+      </div>
+
+      <div class="photo-filter-bar">
+        <div id="photoSpotFilterChips" class="chip-list"></div>
+        <div id="photoCountText" class="results-summary"></div>
+      </div>
+
+      <div id="photoWallGrid" class="photo-grid"></div>
+    </section>
+
+    <!-- ==================== 视图三：收藏与周末行程单 ==================== -->
+    <section id="view-saved" class="view-panel" aria-label="我的遛娃清单与分享">
+      <div class="section-banner">
+        <div>
+          <h2>❤️ 我的周末遛娃清单 & 分享给宝爸宝妈</h2>
+          <p>把心仪的遛娃地安排进周六/周日行程，一键生成高清安利海报图或微信群分享链接，约上闺蜜和爸妈团一起出发！</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button id="generateSavedPosterBtn" class="btn btn-primary" type="button">
+            🖼️ 生成清单分享海报
+          </button>
+          <button id="copySavedWechatBtn" class="btn btn-soft" type="button">
+            📋 复制微信群安利文案
+          </button>
+        </div>
+      </div>
+
+      <div class="planner-grid">
+        <div class="planner-day-card">
+          <div class="planner-day-head">
+            <h3 class="planner-day-title">
+              <span class="day-pill is-sat">周六安排</span>
+              <span>Saturday 遛娃行程</span>
+            </h3>
+            <span id="satCount" class="results-summary">0 处</span>
+          </div>
+          <div id="saturdayPlanList"></div>
+        </div>
+        <div class="planner-day-card">
+          <div class="planner-day-head">
+            <h3 class="planner-day-title">
+              <span class="day-pill is-sun">周日安排</span>
+              <span>Sunday 遛娃行程</span>
+            </h3>
+            <span id="sunCount" class="results-summary">0 处</span>
+          </div>
+          <div id="sundayPlanList"></div>
+        </div>
+      </div>
+
+      <h3 class="saved-section-title">已收藏的宝藏去处（<span id="savedCardsCount">0</span>）</h3>
+      <div id="savedSpotsGrid" class="spots-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    周末去哪里遛娃 · 以深圳为首发城市，架构支持多城市持续扩展 · 收藏与实景照片均在本地浏览器安全持久保存
+  </footer>
+
+  <!-- ==================== 弹窗：地点详情 ==================== -->
+  <div id="spotDetailModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="detailModalTitle" class="modal-title">地点详情</h2>
+        <button class="modal-close" data-close-modal="spotDetailModal" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div id="spotDetailBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：发布实景照片 ==================== -->
+  <div id="uploadPhotoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+    <div class="modal-dialog is-compact">
+      <div class="modal-header">
+        <h2 id="uploadModalTitle" class="modal-title">📷 发布遛娃实景照片</h2>
+        <button class="modal-close" data-close-modal="uploadPhotoModal" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="uploadPhotoForm">
+          <div class="form-group">
+            <label class="form-label" for="photoSpotSelect">打卡地点（必填）</label>
+            <select id="photoSpotSelect" class="form-control" required></select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">上传现场实拍图（最多 4 张，自动高清压缩保存）</label>
+            <div id="photoDropzone" class="upload-dropzone" tabindex="0" role="button">
+              <div style="font-size:1.7rem; margin-bottom:4px;">🖼️</div>
+              <div style="font-weight:700; color:var(--brand-blue-hover);">点击选择照片或直接拖入此处</div>
+              <div style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">支持 JPG / PNG / WebP，手机相册实拍图也能丝滑保存</div>
+              <input id="photoFileInput" type="file" accept="image/*" multiple hidden />
+            </div>
+            <div id="uploadPreviewGrid" class="upload-preview-grid"></div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="photoAuthorInput">你的昵称</label>
+              <input id="photoAuthorInput" class="form-control" type="text" placeholder="例如：糖果妈妈 / 乐乐爸" maxlength="20" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="photoKidAgeInput">娃的年龄</label>
+              <input id="photoKidAgeInput" class="form-control" type="text" placeholder="例如：3岁半 / 1岁8个月" maxlength="20" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="photoVisitTimeInput">实拍时间</label>
+              <input id="photoVisitTimeInput" class="form-control" type="text" placeholder="例如：本周六上午" maxlength="24" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="photoCrowdSelect">现场人流感受</label>
+              <select id="photoCrowdSelect" class="form-control">
+                <option value="宽松舒适">🟢 宽松舒适（不排队）</option>
+                <option value="适中" selected>🔵 适中（正常周末）</option>
+                <option value="较热闹">🟠 较热闹（建议早点去）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="photoCaptionInput">真实遛娃心得 / 避坑提醒（必填）</label>
+            <textarea
+              id="photoCaptionInput"
+              class="form-control"
+              placeholder="分享给其他宝爸宝妈：今天玩了什么？推车方便吗？有没有必带装备或停车避坑建议？"
+              required
+            ></textarea>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px;">
+            <button class="btn btn-outline" data-close-modal="uploadPhotoModal" type="button">取消</button>
+            <button id="submitPhotoBtn" class="btn btn-mint" type="submit">✨ 立即发布到实景墙</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：城市切换 & 扩展新城市 ==================== -->
+  <div id="cityModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cityModalTitle">
+    <div class="modal-dialog is-compact">
+      <div class="modal-header">
+        <h2 id="cityModalTitle" class="modal-title">🏙️ 选择或扩展城市</h2>
+        <button class="modal-close" data-close-modal="cityModal" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 14px; font-size:0.88rem; color:var(--text-secondary);">
+          当前以<strong>深圳</strong>作为首个深度精选城市（含 24 处实测遛娃地），你可以随时激活其他预设城市或自定义添加新城市，打造专属多城遛娃地图。
+        </p>
+        <div id="cityGrid" class="city-grid"></div>
+
+        <form id="addCityForm" style="background:var(--bg-page); border:1px solid var(--border-light); border-radius:16px; padding:16px;">
+          <h3 style="margin:0 0 12px; font-size:0.96rem; font-weight:800; color:var(--brand-blue-hover);">➕ 新增自定义城市</h3>
+          <div class="form-grid">
+            <div class="form-group" style="margin-bottom:8px;">
+              <label class="form-label" for="newCityNameInput">城市名称</label>
+              <input id="newCityNameInput" class="form-control" type="text" placeholder="例如：东莞 / 珠海 / 苏州" required />
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label class="form-label" for="newCityDistrictsInput">主要片区（逗号分隔）</label>
+              <input id="newCityDistrictsInput" class="form-control" type="text" placeholder="例如：松山湖,南城,东城" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" for="newCityTaglineInput">城市遛娃一句话介绍</label>
+            <input id="newCityTaglineInput" class="form-control" type="text" placeholder="例如：环湖骑行、森林公园与轻松不挤的亲子周末" />
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit">创建并切换到该城市</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：补充新遛娃地点 ==================== -->
+  <div id="addSpotModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addSpotModalTitle">
+    <div class="modal-dialog is-compact">
+      <div class="modal-header">
+        <h2 id="addSpotModalTitle" class="modal-title">➕ 补充宝藏遛娃地点</h2>
+        <button class="modal-close" data-close-modal="addSpotModal" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="addSpotForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="spotNameInput">地点名称（必填）</label>
+              <input id="spotNameInput" class="form-control" type="text" placeholder="例如：前海石公园海边草坪" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="spotDistrictInput">所属片区</label>
+              <input id="spotDistrictInput" class="form-control" type="text" placeholder="例如：南山区" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="spotCategorySelect">玩法分类</label>
+              <select id="spotCategorySelect" class="form-control">
+                <option value="park">🌿 公园草坪</option>
+                <option value="beach">🏖️ 海边玩沙</option>
+                <option value="science">🔭 科博研学</option>
+                <option value="indoor">❄️ 室内空调</option>
+                <option value="playground">🎠 儿童乐园</option>
+                <option value="animal">🦙 动物农场</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="spotPriceInput">费用参考</label>
+              <input id="spotPriceInput" class="form-control" type="text" placeholder="例如：免费免预约 / 门票50元" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">适合多大的娃（可多选）</label>
+            <div id="addSpotAgeChecks" class="chip-list">
+              <label class="filter-chip"><input type="checkbox" value="0-1" /> 0-1岁</label>
+              <label class="filter-chip"><input type="checkbox" value="1-3" checked /> 1-3岁</label>
+              <label class="filter-chip"><input type="checkbox" value="3-6" checked /> 3-6岁</label>
+              <label class="filter-chip"><input type="checkbox" value="6-12" /> 6-12岁</label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="spotHighlightsInput">去那里玩什么？（每行一条亮点）</label>
+            <textarea
+              id="spotHighlightsInput"
+              class="form-control"
+              placeholder="例如：&#10;超大海边草坪铺野餐垫放风筝&#10;傍晚看前海日落和跨海大桥&#10;带平衡车沿滨海绿道骑行"
+              required
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="spotTipsInput">交通与避坑贴士</label>
+            <input id="spotTipsInput" class="form-control" type="text" placeholder="例如：地铁5号线前湾站，记得带遮阳篷和驱蚊水" />
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button class="btn btn-outline" data-close-modal="addSpotModal" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">保存到当前城市地图</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：分享海报 & 微信安利 ==================== -->
+  <div id="shareModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-dialog is-compact">
+      <div class="modal-header">
+        <h2 id="shareModalTitle" class="modal-title">📤 保存并分享给宝爸宝妈</h2>
+        <button class="modal-close" data-close-modal="shareModal" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="poster-preview-wrap">
+          <img id="posterPreviewImg" class="poster-preview-img" alt="遛娃安利海报预览" />
+        </div>
+        <div id="shareCopyPreview" class="share-copy-box"></div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
+          <a id="downloadPosterLink" class="btn btn-primary" download="weekend-kids-guide.png">⬇️ 保存高清海报 PNG</a>
+          <button id="copyShareTextBtn" class="btn btn-mint" type="button">📋 复制微信安利文案</button>
+          <button id="copyShareUrlBtn" class="btn btn-soft" type="button">🔗 复制直达分享链接</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：纠结去哪 · 周末帮我选 ==================== -->
+  <div id="pickerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pickerModalTitle">
+    <div class="modal-dialog is-compact">
+      <div class="modal-header">
+        <h2 id="pickerModalTitle" class="modal-title">🎲 周末去哪遛娃 · 帮我挑一个</h2>
+        <button class="modal-close" data-close-modal="pickerModal" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="pickerAgeSelect">自家娃多大？</label>
+            <select id="pickerAgeSelect" class="form-control">
+              <option value="all">不限年龄</option>
+              <option value="0-1">0-1岁（婴儿推车党）</option>
+              <option value="1-3">1-3岁（幼童期）</option>
+              <option value="3-6" selected>3-6岁（学龄前放电）</option>
+              <option value="6-12">6-12岁（小学生探索）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pickerWeatherSelect">本周末天气 / 偏好</label>
+            <select id="pickerWeatherSelect" class="form-control">
+              <option value="any">晴朗舒适 · 室内外皆可</option>
+              <option value="indoor">下雨 / 太晒 · 必须室内吹空调</option>
+              <option value="free">只想免费遛娃不花钱</option>
+              <option value="beach">想看海挖沙玩水</option>
+            </select>
+          </div>
+        </div>
+        <button id="runPickerBtn" class="btn btn-primary" style="width:100%;" type="button">
+          ✨ 立即生成今日遛娃方案
+        </button>
+        <div id="pickerResultArea"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 大图灯箱 -->
+  <div id="lightbox" class="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="实景大图预览">
+    <button id="lightboxClose" class="lightbox-close" type="button" aria-label="关闭大图">✕</button>
+    <img id="lightboxImg" class="lightbox-img" alt="实景放大预览" />
+  </div>
+
+  <!-- Toast 容器 -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
