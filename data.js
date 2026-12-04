@@ -1,9 +1,11 @@
 /**
- * 周末去哪里遛娃 · 多城市亲子出游数据层（v3.0）
- * - 首发深度城市：深圳（24 处实测精选，覆盖全 10 个行政区，含真实经纬度坐标）
- * - 多城市同步收录：广州（8）、上海（8）、杭州（7）、北京（7）、成都（6）、南京（6）、苏州（6）共 8 城 72 处精选
- * - 支持用户在线继续新增任意自定义城市与地点
+ * 周末去哪里遛娃 · 多城市亲子出游数据层（v4.0）
+ * - 粤港澳大湾区深度覆盖（6 城 94 处）：深圳（40）、广州（20）、香港（10）、珠海（8）、东莞（8）、惠州（8）
+ * - 全国热门亲子城市（6 城 40 处）：上海（8）、杭州（7）、北京（7）、成都（6）、南京（6）、苏州（6）
+ * - 合计 12 城 134 处实测精选（100% 含真实经纬度坐标），支持在线继续扩展任意新城市与地点
  */
+
+import { BAYAREA_EXTRA_SPOTS, BAYAREA_EXTRA_PHOTOS } from './data_bayarea.js';
 
 export const AGE_GROUPS = [
   { id: 'all', label: '全部年龄', short: '全龄', desc: '不限年龄段' },
@@ -87,7 +89,7 @@ export const QUICK_SCENARIOS = [
 ];
 
 /**
- * 行前出门装备打包清单模板（按地点品类智能拼装）
+ * 行前出门装备打包清单模板（按地点品类与跨境地区智能拼装）
  */
 export const PACKING_TEMPLATES = {
   base: ['保温水杯 & 孩子爱吃的便携小零食', '湿巾、抽纸与便携垃圾袋', '1 套备用轻便换洗衣物（防出汗/弄脏）'],
@@ -97,6 +99,7 @@ export const PACKING_TEMPLATES = {
   indoor: ['大人与小孩防滑袜（室内乐园必备）', '薄开衫防冷气直吹', '轻便折叠袋装脱下的外套与鞋子'],
   playground: ['防滑运动鞋 + 吸汗隔汗巾', '创可贴与免洗洗手液', '如含戏水/沙池区，多备一双凉鞋与裤子'],
   animal: ['提前查好动物演出/喂食时间表', '遮阳伞、小风扇与驱蚊水', '轻便折叠婴儿车（园区通常步数较多）'],
+  hongkong: ['大人与孩子港澳通行证（检查签注有效期！）', '八达通/少量港币零钱 + 开通港澳流量包', '充电宝（香港商场/公园借充电宝较少）'],
 };
 
 export const BUILTIN_CITIES = [
@@ -104,8 +107,9 @@ export const BUILTIN_CITIES = [
     id: 'shenzhen',
     name: '深圳',
     en: 'Shenzhen',
+    region: 'gba',
     status: 'active',
-    tagline: '山海连城 · 全 10 区 24 处实测亲子去处，晴天看海草坪、雨天顶配科博馆',
+    tagline: '山海连城 · 全 10 区 40 处实测亲子去处，晴天看海草坪、雨天顶配科博馆',
     districts: [
       '南山区', '福田区', '宝安区', '罗湖区', '龙华区',
       '龙岗区', '光明区', '盐田区', '大鹏新区', '坪山区',
@@ -115,14 +119,52 @@ export const BUILTIN_CITIES = [
     id: 'guangzhou',
     name: '广州',
     en: 'Guangzhou',
+    region: 'gba',
     status: 'active',
-    tagline: '早茶之后去长隆、正佳极地、海珠湿地、云萝植物园与儿童公园，老广周末带娃轻松逛',
-    districts: ['天河区', '海珠区', '越秀区', '番禺区', '白云区', '黄埔区', '南沙区'],
+    tagline: '20 处老广实测亲子去处：长隆双园、省博广图、华南植物园、沙面与免费儿童公园',
+    districts: ['天河区', '海珠区', '越秀区', '荔湾区', '番禺区', '白云区', '黄埔区', '南沙区'],
+  },
+  {
+    id: 'hongkong',
+    name: '香港',
+    en: 'Hong Kong',
+    region: 'gba',
+    status: 'active',
+    tagline: '广深高铁/口岸轻松直达！迪士尼、海洋公园、科学馆、湿地公园与维港草坪 10 处精选',
+    districts: ['油尖旺区', '中西区', '离岛区', '南区', '元朗区', '荃湾区'],
+  },
+  {
+    id: 'zhuhai',
+    name: '珠海',
+    en: 'Zhuhai',
+    region: 'gba',
+    status: 'active',
+    tagline: '长隆海洋王国/飞船乐园、情侣路沙滩、日月贝、星乐度与珠海太空中心 8 处滨海遛娃地',
+    districts: ['香洲区', '横琴粤澳深度合作区', '高新区', '金湾区'],
+  },
+  {
+    id: 'dongguan',
+    name: '东莞',
+    en: 'Dongguan',
+    region: 'gba',
+    status: 'active',
+    tagline: '松山湖环湖骑行、东莞植物园儿童园、香市动物园、虎门海战馆与同沙露营 8 处宝藏',
+    districts: ['松山湖', '南城街道', '东城街道', '莞城街道', '寮步镇', '麻涌镇', '虎门镇'],
+  },
+  {
+    id: 'huizhou',
+    name: '惠州',
+    en: 'Huizhou',
+    region: 'gba',
+    status: 'active',
+    tagline: '大亚湾小径湾、巽寮湾白沙滩、海龟湾、惠州西湖与红花湖 18 公里绿道 8 处海滨山水游',
+    districts: ['惠城区', '惠东县', '大亚湾区', '博罗县'],
   },
   {
     id: 'shanghai',
     name: '上海',
     en: 'Shanghai',
+    region: 'national',
     status: 'active',
     tagline: '自然博物馆、天文馆、世纪公园、徐汇滨江与魔都高颜值室内亲子空间全收录',
     districts: ['浦东新区', '徐汇区', '静安区', '长宁区', '闵行区', '黄浦区', '杨浦区'],
@@ -131,6 +173,7 @@ export const BUILTIN_CITIES = [
     id: 'hangzhou',
     name: '杭州',
     en: 'Hangzhou',
+    region: 'national',
     status: 'active',
     tagline: '西溪湿地、浙江自然博物院、湘湖沙滩与良渚大屋顶的江南亲子松弛周末',
     districts: ['西湖区', '滨江区', '余杭区', '萧山区', '上城区', '拱墅区'],
@@ -139,6 +182,7 @@ export const BUILTIN_CITIES = [
     id: 'beijing',
     name: '北京',
     en: 'Beijing',
+    region: 'national',
     status: 'active',
     tagline: '中国科技馆、国家自然博物馆、奥森公园、北海划船与京城高颜值室内家庭中心一站检索',
     districts: ['朝阳区', '海淀区', '东城区', '西城区', '通州区', '顺义区', '昌平区'],
@@ -147,6 +191,7 @@ export const BUILTIN_CITIES = [
     id: 'chengdu',
     name: '成都',
     en: 'Chengdu',
+    region: 'national',
     status: 'active',
     tagline: '大熊猫基地、天府绿道、麓湖生态城与巴适松弛感周末带娃好去处',
     districts: ['高新区', '天府新区', '锦江区', '成华区', '武侯区', '青羊区', '龙泉驿区'],
@@ -155,6 +200,7 @@ export const BUILTIN_CITIES = [
     id: 'nanjing',
     name: '南京',
     en: 'Nanjing',
+    region: 'national',
     status: 'active',
     tagline: '红山森林动物园、南京博物院、玄武湖游船与鱼嘴江畔草坪的六朝古都亲子周末',
     districts: ['玄武区', '建邺区', '雨花台区', '秦淮区', '鼓楼区', '栖霞区'],
@@ -163,6 +209,7 @@ export const BUILTIN_CITIES = [
     id: 'suzhou',
     name: '苏州',
     en: 'Suzhou',
+    region: 'national',
     status: 'active',
     tagline: '苏博西馆探索体验馆、金鸡湖畔、太湖白沙滩与虎丘湿地的江南温润遛娃图鉴',
     districts: ['工业园区', '高新区', '吴中区', '姑苏区', '相城区', '吴江区'],
@@ -2587,6 +2634,7 @@ export const BUILTIN_SPOTS = [
     rating: 4.8,
     crowdLevel: '周末下午较热闹',
   },
+  ...BAYAREA_EXTRA_SPOTS,
 ];
 
 /**
@@ -2785,4 +2833,5 @@ export const STARTER_PHOTOS = [
     createdAt: '2026-11-25T15:10:00+08:00',
     isStarter: true,
   },
+  ...BAYAREA_EXTRA_PHOTOS,
 ];
