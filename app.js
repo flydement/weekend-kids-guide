@@ -23,6 +23,7 @@ import {
   generateSpotPoster,
   generateListPoster,
   generatePhotoCardPoster,
+  generateWeekendPlanPoster,
 } from './poster.js';
 
 const CATEGORY_COVER_FALLBACK = {
@@ -37,18 +38,25 @@ const CATEGORY_COVER_FALLBACK = {
 let state = loadState();
 let userPhotos = [];
 let pendingUploadImages = [];
+let pendingCustomSpotCover = '';
 let selectedUploadRating = 5;
 let activeView = 'explore';
 let exploreDisplayMode = 'cards'; // 'cards' | 'map'
+let savedScope = 'city'; // 'city' | 'all'
 let selectedMapSpotId = null;
+let mapZoom = 1;
+let mapShowAllLabels = false;
 let activeScenarioId = null;
 let activePhotoSpotFilter = 'all';
+let activePhotoSort = 'latest'; // 'latest' | 'likes'
 let lastPickedSpotId = null;
+let userCoords = null; // { lat, lng } | null
 let currentSharePayload = { text: '', url: '', title: '' };
 
 const lightboxState = {
   images: [],
   index: 0,
+  touchStartX: 0,
 };
 
 const filters = {
@@ -61,7 +69,7 @@ const filters = {
 };
 
 /* ==========================================================================
-   工具函数
+   工具函数（转义、距离计算、智能短价格、闭馆/预约提醒）
    ========================================================================== */
 function escapeHtml(str) {
   return String(str ?? '')
@@ -103,6 +111,92 @@ async function copyText(text, successMsg = '已复制到剪贴板，快发给宝
   }
 }
 
+function calcDistanceKm(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getSpotDistanceKm(spot) {
+  if (!userCoords || !Array.isArray(spot.coords) || spot.coords.length !== 2) return null;
+  const km = calcDistanceKm(userCoords.lat, userCoords.lng, spot.coords[0], spot.coords[1]);
+  if (km > 250) return null; // 切换看其他城市时不显示跨城几千公里距离
+  return km;
+}
+
+function formatDistanceLabel(km) {
+  if (km == null) return '';
+  if (km < 1) return `${Math.max(100, Math.round(km * 1000))}m`;
+  return `${km.toFixed(1)}km`;
+}
+
+function getShortName(name) {
+  return String(name || '')
+    .split('（')[0]
+    .split(' ×')[0]
+    .replace(/^深圳·/, '')
+    .replace(/^深圳市/, '')
+    .replace(/^广州市/, '')
+    .trim();
+}
+
+function getShortPrice(spot) {
+  if (spot.priceShort) return spot.priceShort;
+  const raw = String(spot.priceText || '免费');
+  if (/^免费免预约/.test(raw)) return '免费免预约';
+  if (/入园.*免费.*5元/.test(raw)) return '入园免费 · 项目5元';
+  if (/^免费/.test(raw) && /预约|抢票/.test(raw)) return '免费 · 需提前预约';
+  if (/^公园.*免费|^景区.*免费|^入园免费|^福堤.*免费|^场馆.*免费|^湖岸.*免费|^滨江.*免费/.test(raw)) {
+    return raw.split('（')[0].replace(/与/g, '/').slice(0, 11);
+  }
+  if (/需.*预约/.test(raw) && !/元/.test(raw)) return '亲民价 · 需预约';
+  const mainPart = raw
+    .split('（')[0]
+    .split('，')[0]
+    .replace(/^门票\+项目套票/, '套票')
+    .replace(/^海洋馆门票/, '门票')
+    .trim();
+  return mainPart.length > 13 ? `${mainPart.slice(0, 12)}…` : mainPart;
+}
+
+function getSpotAlert(spot) {
+  const open = String(spot.openTime || '');
+  const price = String(spot.priceText || '');
+  const tips = String(spot.tips || '');
+  if (/周一二闭馆/.test(open)) {
+    return { short: '⚠️ 周一二闭馆', full: '周一、周二闭馆，周末出行请提前公众号预约', isClosed: true };
+  }
+  if (/周一闭馆|周一闭园/.test(open)) {
+    return {
+      short: /预约|抢票/.test(price + tips) ? '⚠️ 周一闭馆 · 需预约' : '⚠️ 周一闭馆',
+      full: /预约|抢票/.test(price + tips)
+        ? '周一例行闭馆/闭园，且周末热门场次需提前在官方公众号实名预约'
+        : '周一例行闭馆/闭园，请合理安排出行时间',
+      isClosed: true,
+    };
+  }
+  if (/周一检修/.test(open)) {
+    return {
+      short: '⚠️ 设施周一检修',
+      full: '入园全天开放，但机械游乐设施周一停运检修，周末正常开放',
+      isClosed: true,
+    };
+  }
+  if (/提前\d+天|抢票|需.*预约/.test(price)) {
+    return {
+      short: '⏰ 需提前预约',
+      full: '周末及节假日需提前通过官方公众号/小程序预约入场或车位，避免现场跑空',
+      isClosed: false,
+    };
+  }
+  return null;
+}
+
 function getAllCities() {
   const activated = new Set(state.activatedCityIds || ['shenzhen']);
   const built = BUILTIN_CITIES.map((c) => ({
@@ -115,6 +209,10 @@ function getAllCities() {
 function getCurrentCity() {
   const all = getAllCities();
   return all.find((c) => c.id === state.currentCityId) || all[0];
+}
+
+function getCityNameById(cityId) {
+  return getAllCities().find((c) => c.id === cityId)?.name || '本城';
 }
 
 function getAllSpots() {
@@ -161,7 +259,24 @@ function buildNavMapUrl(cityName, spotName) {
 
 function getPackingItemsForSpot(spot) {
   const extras = PACKING_TEMPLATES[spot.category] || PACKING_TEMPLATES.park;
-  return [...extras, ...PACKING_TEMPLATES.base];
+  const defaults = [...extras, ...PACKING_TEMPLATES.base];
+  const customs = Array.isArray(state.customPackingItems?.[spot.id])
+    ? state.customPackingItems[spot.id]
+    : [];
+  return { defaults, customs, all: [...defaults, ...customs] };
+}
+
+function getNearbySpotsForSpot(spot, limit = 3) {
+  if (!Array.isArray(spot.coords) || spot.coords.length !== 2) return [];
+  return getCitySpots(spot.cityId)
+    .filter((s) => s.id !== spot.id && Array.isArray(s.coords) && s.coords.length === 2)
+    .map((s) => ({
+      spot: s,
+      km: calcDistanceKm(spot.coords[0], spot.coords[1], s.coords[0], s.coords[1]),
+    }))
+    .filter((item) => item.km <= 35)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, limit);
 }
 
 function openModal(modalId) {
@@ -180,7 +295,7 @@ function closeModal(modalId) {
 }
 
 /* ==========================================================================
-   多图灯箱控制
+   多图灯箱控制（支持键盘 ←/→ 与移动端触控滑动）
    ========================================================================== */
 function openLightbox(images, startIndex = 0) {
   const list = Array.isArray(images) ? images.filter(Boolean) : [images].filter(Boolean);
@@ -211,6 +326,41 @@ function stepLightbox(delta) {
 
 function closeLightbox() {
   document.getElementById('lightbox').classList.remove('is-open');
+}
+
+/* ==========================================================================
+   定位服务（找离我最近的遛娃点）
+   ========================================================================== */
+function requestUserLocation(switchToDistanceSort = true) {
+  if (!('geolocation' in navigator)) {
+    showToast('当前浏览器不支持定位，可直接按上方片区筛选哦');
+    return;
+  }
+  showToast('正在获取当前位置…');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      if (switchToDistanceSort) {
+        filters.sort = 'distance';
+        document.getElementById('sortSelect').value = 'distance';
+      }
+      renderExploreResults();
+      const near = getCitySpots(state.currentCityId).filter((s) => getSpotDistanceKm(s) != null);
+      if (near.length > 0) {
+        showToast('定位成功！已为你按实时距离从近到远排序 📍');
+      } else {
+        showToast('已获取定位（你当前不在所选城市附近，已保持精选排序）');
+      }
+    },
+    () => {
+      if (filters.sort === 'distance') {
+        filters.sort = 'rating';
+        document.getElementById('sortSelect').value = 'rating';
+      }
+      showToast('未能获取定位权限，已为你保留精选排序，可直接按片区筛选 📍');
+    },
+    { enableHighAccuracy: false, timeout: 6500, maximumAge: 300000 }
+  );
 }
 
 /* ==========================================================================
@@ -245,7 +395,6 @@ function updateHeroCollage(city) {
   const stack = document.getElementById('heroVisualStack');
   if (!stack) return;
   const spots = getCitySpots(city.id);
-  // 优先挑封面图各不相同的前 3 个精选地点
   const picked = [];
   const usedCovers = new Set();
   for (const s of spots) {
@@ -280,8 +429,8 @@ function updateHeroCollage(city) {
   stack.innerHTML = picked
     .map((s, idx) => {
       const cat = getCategoryMeta(s.category);
-      const shortName = s.name.split('（')[0].split(' ×')[0];
-      const cap = idx === 0 ? `${cat.icon} ${shortName} · ${s.district}` : `${cat.icon} ${shortName}`;
+      const shortName = getShortName(s.name).slice(0, idx === 0 ? 10 : 7);
+      const cap = `${cat.icon} ${shortName} · ${s.district}`;
       return `
         <div
           class="hero-photo-tile ${idx === 0 ? 'is-tall' : ''}"
@@ -301,21 +450,52 @@ function updateHeroCollage(city) {
 /* ==========================================================================
    周末场景速配 & 多维筛选器
    ========================================================================== */
+function countSpotsForScenario(sc) {
+  const spots = getCitySpots(state.currentCityId);
+  return spots.filter((spot) => {
+    if (sc.apply.age && sc.apply.age !== 'all' && !(spot.ageGroups || []).includes(sc.apply.age)) {
+      return false;
+    }
+    if (sc.apply.category && sc.apply.category !== 'all') {
+      if (sc.apply.category === 'indoor') {
+        if (spot.environment !== 'indoor' && spot.category !== 'indoor') return false;
+      } else if (spot.category !== sc.apply.category) {
+        return false;
+      }
+    }
+    for (const am of sc.apply.amenities || []) {
+      if (am === 'free') {
+        if (spot.priceLevel !== 'free' && !(spot.amenities || []).includes('free')) return false;
+      } else if (am === 'indoor') {
+        if (spot.environment !== 'indoor' && !(spot.amenities || []).includes('indoor')) return false;
+      } else if (!(spot.amenities || []).includes(am)) {
+        return false;
+      }
+    }
+    return true;
+  }).length;
+}
+
 function renderScenarioCards() {
   const el = document.getElementById('scenarioGrid');
-  el.innerHTML = QUICK_SCENARIOS.map(
-    (sc) => `
+  el.innerHTML = QUICK_SCENARIOS.map((sc) => {
+    const count = countSpotsForScenario(sc);
+    return `
     <button
-      class="scenario-card ${activeScenarioId === sc.id ? 'is-active' : ''}"
+      class="scenario-card ${activeScenarioId === sc.id ? 'is-active' : ''} ${count === 0 ? 'is-empty' : ''}"
       data-scenario-id="${sc.id}"
       type="button"
+      aria-pressed="${activeScenarioId === sc.id ? 'true' : 'false'}"
     >
-      <span class="scenario-icon">${sc.icon}</span>
+      <div class="scenario-top-row">
+        <span class="scenario-icon is-tint-${sc.tint || 'blue'}">${sc.icon}</span>
+        <span class="scenario-count">${count} 处</span>
+      </div>
       <span class="scenario-title">${escapeHtml(sc.title)}</span>
       <span class="scenario-desc">${escapeHtml(sc.desc)}</span>
     </button>
-  `
-  ).join('');
+  `;
+  }).join('');
 }
 
 function applyQuickScenario(scenarioId) {
@@ -346,6 +526,7 @@ function renderFilterControls() {
         data-filter-type="age"
         data-value="${g.id}"
         type="button"
+        aria-pressed="${filters.age === g.id ? 'true' : 'false'}"
         title="${escapeHtml(g.desc)}"
       >${escapeHtml(g.short)}</button>
     `
@@ -358,6 +539,7 @@ function renderFilterControls() {
         data-filter-type="category"
         data-value="${c.id}"
         type="button"
+        aria-pressed="${filters.category === c.id ? 'true' : 'false'}"
       >${c.icon} ${escapeHtml(c.label)}</button>
     `
   ).join('');
@@ -367,7 +549,7 @@ function renderFilterControls() {
     new Set([...(city.districts || []), ...citySpots.map((s) => s.district).filter(Boolean)])
   );
   document.getElementById('districtFilterList').innerHTML = [
-    `<button class="filter-chip ${filters.district === 'all' ? 'is-active' : ''}" data-filter-type="district" data-value="all" type="button">全部片区</button>`,
+    `<button class="filter-chip ${filters.district === 'all' ? 'is-active' : ''}" data-filter-type="district" data-value="all" type="button" aria-pressed="${filters.district === 'all' ? 'true' : 'false'}">全部片区</button>`,
     ...dynamicDistricts.map(
       (d) => `
         <button
@@ -375,6 +557,7 @@ function renderFilterControls() {
           data-filter-type="district"
           data-value="${escapeHtml(d)}"
           type="button"
+          aria-pressed="${filters.district === d ? 'true' : 'false'}"
         >${escapeHtml(d)}</button>
       `
     ),
@@ -387,6 +570,7 @@ function renderFilterControls() {
         data-filter-type="amenity"
         data-value="${t.id}"
         type="button"
+        aria-pressed="${filters.amenities.has(t.id) ? 'true' : 'false'}"
       >${t.icon} ${escapeHtml(t.label)}</button>
     `
   ).join('');
@@ -416,6 +600,14 @@ function renderActiveFiltersBar() {
     tags.push({ label: `${meta ? meta.label : am}`, clear: `amenity:${am}` });
   }
 
+  // 同步更新移动端筛选折起徽章数字
+  const badge = document.getElementById('mobileFilterBadge');
+  if (badge) {
+    const filterCount = tags.filter((t) => t.clear !== 'keyword').length;
+    badge.textContent = String(filterCount);
+    badge.hidden = filterCount === 0;
+  }
+
   if (tags.length === 0) {
     bar.classList.remove('is-visible');
     bar.innerHTML = '';
@@ -435,9 +627,34 @@ function renderActiveFiltersBar() {
   `;
 }
 
+/**
+ * 同分项视觉去重排布：避免默认推荐下相邻卡片使用完全相同的封面图
+ */
+function diversifyAdjacentCovers(sortedSpots) {
+  const result = [];
+  const pool = [...sortedSpots];
+  while (pool.length > 0) {
+    const prevCover = result.length > 0 ? result[result.length - 1].cover : null;
+    const prevRating = result.length > 0 ? result[result.length - 1].rating : null;
+    let pickIdx = 0;
+    if (prevCover && pool.length > 1) {
+      const sameTierIdx = pool.findIndex(
+        (s) => s.cover !== prevCover && Math.abs((s.rating || 4.8) - (pool[0].rating || 4.8)) < 0.01
+      );
+      if (sameTierIdx >= 0) pickIdx = sameTierIdx;
+      else if (prevRating != null && pool[0].cover === prevCover) {
+        const diffIdx = pool.findIndex((s) => s.cover !== prevCover);
+        if (diffIdx > 0 && diffIdx <= 2) pickIdx = diffIdx;
+      }
+    }
+    result.push(pool.splice(pickIdx, 1)[0]);
+  }
+  return result;
+}
+
 function getFilteredSpots() {
   const kw = filters.keyword.trim().toLowerCase();
-  const list = getCitySpots(state.currentCityId).filter((spot) => {
+  let list = getCitySpots(state.currentCityId).filter((spot) => {
     if (filters.age !== 'all' && !(spot.ageGroups || []).includes(filters.age)) return false;
     if (filters.category !== 'all') {
       if (filters.category === 'indoor') {
@@ -476,6 +693,16 @@ function getFilteredSpots() {
 
   if (filters.sort === 'rating') {
     list.sort((a, b) => (b.rating || 4.5) - (a.rating || 4.5));
+    list = diversifyAdjacentCovers(list);
+  } else if (filters.sort === 'distance') {
+    list.sort((a, b) => {
+      const da = getSpotDistanceKm(a);
+      const db = getSpotDistanceKm(b);
+      if (da != null && db != null) return da - db;
+      if (da != null) return -1;
+      if (db != null) return 1;
+      return (b.rating || 4.5) - (a.rating || 4.5);
+    });
   } else if (filters.sort === 'free') {
     const score = (s) => (s.priceLevel === 'free' ? 2 : s.priceLevel === 'low' ? 1 : 0);
     list.sort((a, b) => score(b) - score(a) || (b.rating || 0) - (a.rating || 0));
@@ -488,7 +715,7 @@ function getFilteredSpots() {
 }
 
 /* ==========================================================================
-   交互式城市地图渲染（零外部 API 依赖、基于真实经纬度自动归一化分布）
+   交互式城市地图 v3（零外部依赖、真实经纬度比例、动态像素防撞、片区水印与缩放）
    ========================================================================== */
 function renderCityMap(spots) {
   const panel = document.getElementById('cityMapPanel');
@@ -496,10 +723,18 @@ function renderCityMap(spots) {
   panel.classList.toggle('is-visible', isMapMode);
   if (!isMapMode) return;
 
+  const stage = document.getElementById('mapStage');
+  const districtsLayer = document.getElementById('mapDistrictsLayer');
   const pinsLayer = document.getElementById('mapPinsLayer');
   const sidebar = document.getElementById('mapSidebar');
 
+  stage.style.transform = `scale(${mapZoom})`;
+  const labelBtn = document.getElementById('mapToggleLabelsBtn');
+  if (labelBtn) labelBtn.classList.toggle('is-active', mapShowAllLabels);
+  pinsLayer.classList.toggle('show-all-labels', mapShowAllLabels);
+
   if (!spots.length) {
+    districtsLayer.innerHTML = '';
     pinsLayer.innerHTML = '';
     sidebar.innerHTML = `
       <div style="text-align:center; padding:40px 12px; color:var(--text-muted);">
@@ -514,11 +749,12 @@ function renderCityMap(spots) {
     selectedMapSpotId = spots[0].id;
   }
 
-  // 计算经纬度边界，自动投影到 8% ~ 92% 画布空间
+  // 计算经纬度边界，保持真实东西/南北地理方位
   const withCoords = spots.map((s, idx) => {
-    if (Array.isArray(s.coords) && s.coords.length === 2) return { spot: s, lat: s.coords[0], lng: s.coords[1] };
-    // 无坐标的自定义地点按网格柔和分布
-    return { spot: s, lat: 22.6 + (idx % 4) * 0.04, lng: 114.0 + Math.floor(idx / 4) * 0.06 };
+    if (Array.isArray(s.coords) && s.coords.length === 2) {
+      return { spot: s, lat: s.coords[0], lng: s.coords[1] };
+    }
+    return { spot: s, lat: 22.58 + (idx % 4) * 0.03, lng: 114.02 + Math.floor(idx / 4) * 0.05 };
   });
 
   const lats = withCoords.map((c) => c.lat);
@@ -527,77 +763,160 @@ function renderCityMap(spots) {
   const maxLat = Math.max(...lats);
   const minLng = Math.min(...lngs);
   const maxLng = Math.max(...lngs);
-  const latSpan = Math.max(0.04, maxLat - minLat);
-  const lngSpan = Math.max(0.04, maxLng - minLng);
+  const latSpan = Math.max(0.035, maxLat - minLat);
+  const lngSpan = Math.max(0.035, maxLng - minLng);
 
-  // 先做真实地理归一化，再用 2D 碰撞排斥迭代消除相邻点位重叠
-  const positioned = withCoords.map(({ spot, lat, lng }) => ({
+  const rawPoints = withCoords.map(({ spot, lat, lng }) => ({
     spot,
-    x: 10 + ((lng - minLng) / lngSpan) * 80,
-    y: 88 - ((lat - minLat) / latSpan) * 74,
+    x: spots.length === 1 ? 50 : 10 + ((lng - minLng) / lngSpan) * 80,
+    y: spots.length === 1 ? 50 : 86 - ((lat - minLat) / latSpan) * 72,
   }));
 
-  const minDx = positioned.length > 14 ? 14.5 : 17;
-  const minDy = positioned.length > 14 ? 9.5 : 11;
-  for (let iter = 0; iter < 55; iter++) {
+  // 依据实际容器像素尺寸计算地标外接盒最小间距（严格保证桌面与 390px 移动端均 0 重叠）
+  const stageRect = pinsLayer.getBoundingClientRect();
+  const isNarrow = window.innerWidth <= 430;
+  const isMobile = window.innerWidth <= 760;
+  const canvasW = Math.max(stageRect.width || 0, isMobile ? 320 : 640);
+  const canvasH = Math.max(stageRect.height || 0, isMobile ? 290 : 390);
+  const pinBoxPx = isNarrow ? 34 : isMobile ? 36 : 42;
+  const minDx = (pinBoxPx / canvasW) * 100;
+  const minDy = (pinBoxPx / canvasH) * 100;
+
+  const positioned = rawPoints.map((p) => ({ ...p }));
+  for (let iter = 0; iter < 120; iter++) {
+    let moved = false;
     for (let i = 0; i < positioned.length; i++) {
       for (let j = i + 1; j < positioned.length; j++) {
         const a = positioned[i];
         const b = positioned[j];
         let dx = b.x - a.x;
         let dy = b.y - a.y;
-        if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+        const ox = minDx - Math.abs(dx);
+        const oy = minDy - Math.abs(dy);
+        if (ox > 0 && oy > 0) {
+          moved = true;
           if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) {
-            dx = (i % 2 === 0 ? 1 : -1) * 0.6;
-            dy = 0.6;
+            dx = (i % 2 === 0 ? 1 : -1) * 0.5;
+            dy = (j % 2 === 0 ? 1 : -1) * 0.5;
           }
-          const pushX = (minDx - Math.abs(dx)) * 0.32 * (dx >= 0 ? 1 : -1);
-          const pushY = (minDy - Math.abs(dy)) * 0.42 * (dy >= 0 ? 1 : -1);
-          a.x = Math.max(8, Math.min(92, a.x - pushX));
-          b.x = Math.max(8, Math.min(92, b.x + pushX));
-          a.y = Math.max(13, Math.min(95, a.y - pushY));
-          b.y = Math.max(13, Math.min(95, b.y + pushY));
+          // 优先沿穿透更浅的轴微调，既彻底消除重叠又最大程度保真地理相对位置
+          if (ox / minDx < oy / minDy) {
+            const shift = ox * 0.54 * (dx >= 0 ? 1 : -1);
+            a.x = Math.max(6, Math.min(94, a.x - shift));
+            b.x = Math.max(6, Math.min(94, b.x + shift));
+          } else {
+            const shift = oy * 0.54 * (dy >= 0 ? 1 : -1);
+            a.y = Math.max(8, Math.min(92, a.y - shift));
+            b.y = Math.max(8, Math.min(92, b.y + shift));
+          }
         }
+      }
+    }
+    if (!moved) break;
+  }
+
+  // 片区水印（按片区点位重心生成，帮助家长建立城市方位感）
+  const districtGroups = new Map();
+  positioned.forEach(({ spot, x, y }) => {
+    if (!spot.district) return;
+    const g = districtGroups.get(spot.district) || { sx: 0, sy: 0, count: 0 };
+    g.sx += x;
+    g.sy += y;
+    g.count += 1;
+    districtGroups.set(spot.district, g);
+  });
+  districtsLayer.innerHTML = Array.from(districtGroups.entries())
+    .map(([district, g]) => {
+      const cx = Math.max(10, Math.min(90, g.sx / g.count));
+      const cy = Math.max(12, Math.min(92, g.sy / g.count + 7.5));
+      return `<span class="map-district-tag" style="left:${cx.toFixed(1)}%; top:${cy.toFixed(1)}%;">${escapeHtml(district)}</span>`;
+    })
+    .join('');
+
+  // 若用户已授权定位且在当前城市视野内，展示实时蓝色定位点
+  let userDotHtml = '';
+  if (userCoords) {
+    const ux = 10 + ((userCoords.lng - minLng) / lngSpan) * 80;
+    const uy = 86 - ((userCoords.lat - minLat) / latSpan) * 72;
+    if (ux >= 2 && ux <= 98 && uy >= 2 && uy <= 98) {
+      userDotHtml = `<div class="map-user-dot" style="left:${ux.toFixed(1)}%; top:${uy.toFixed(1)}%;" title="你的当前位置"></div>`;
+    }
+  }
+
+  // 地图「显示地名」防碰撞排布：优先保留当前选中与高分点位标签，避免文字叠压
+  const visibleLabelIds = new Set();
+  if (mapShowAllLabels) {
+    const placedBoxes = [];
+    const labelW = (104 / canvasW) * 100;
+    const labelH = (26 / canvasH) * 100;
+    const ordered = [...positioned].sort((a, b) => {
+      if (a.spot.id === selectedMapSpotId) return -1;
+      if (b.spot.id === selectedMapSpotId) return 1;
+      return (b.spot.rating || 4.8) - (a.spot.rating || 4.8);
+    });
+    for (const item of ordered) {
+      const tipY = item.y < 24 ? item.y + minDy * 0.75 : item.y - minDy * 0.75;
+      const box = {
+        x1: item.x - labelW / 2,
+        x2: item.x + labelW / 2,
+        y1: tipY - labelH / 2,
+        y2: tipY + labelH / 2,
+      };
+      const collides = placedBoxes.some(
+        (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+      );
+      if (!collides || item.spot.id === selectedMapSpotId) {
+        visibleLabelIds.add(item.spot.id);
+        placedBoxes.push(box);
       }
     }
   }
 
-  pinsLayer.innerHTML = positioned
-    .map(({ spot, x, y }) => {
-      const isSelected = spot.id === selectedMapSpotId;
-      const cat = getCategoryMeta(spot.category);
-      const pinClass =
-        spot.environment === 'indoor'
-          ? 'is-indoor'
-          : spot.priceLevel === 'free'
-          ? 'is-free'
-          : '';
-      const shortName = spot.name
-        .split('（')[0]
-        .split(' ×')[0]
-        .replace(/^深圳·/, '')
-        .replace(/^深圳市/, '')
-        .replace(/^深圳大鹏半岛/, '大鹏');
-      return `
-        <button
-          class="map-pin ${pinClass} ${isSelected ? 'is-selected' : ''}"
-          style="left:${x.toFixed(1)}%; top:${y.toFixed(1)}%;"
-          data-map-spot="${escapeHtml(spot.id)}"
-          type="button"
-          title="${escapeHtml(spot.name)}"
-        >
-          <span>${cat.icon}</span>
-          <span class="map-pin-label">${escapeHtml(shortName.slice(0, 7))}</span>
-        </button>
-      `;
-    })
-    .join('');
+  pinsLayer.innerHTML =
+    userDotHtml +
+    positioned
+      .map(({ spot, x, y }) => {
+        const isSelected = spot.id === selectedMapSpotId;
+        const cat = getCategoryMeta(spot.category);
+        const pinClass =
+          spot.environment === 'indoor'
+            ? 'is-indoor'
+            : spot.priceLevel === 'free'
+            ? 'is-free'
+            : '';
+        const edgeClasses = [
+          y < 24 ? 'is-tip-bottom' : '',
+          x < 19 ? 'is-tip-left' : '',
+          x > 81 ? 'is-tip-right' : '',
+          visibleLabelIds.has(spot.id) ? 'has-visible-label' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const shortName = getShortName(spot.name);
+        return `
+          <button
+            class="map-pin ${pinClass} ${edgeClasses} ${isSelected ? 'is-selected' : ''}"
+            style="left:${x.toFixed(1)}%; top:${y.toFixed(1)}%;"
+            data-map-spot="${escapeHtml(spot.id)}"
+            type="button"
+            aria-label="${escapeHtml(spot.name)}"
+            title="${escapeHtml(spot.name)}"
+          >
+            <span aria-hidden="true">${cat.icon}</span>
+            <span class="map-pin-tooltip">${escapeHtml(shortName)}</span>
+          </button>
+        `;
+      })
+      .join('');
 
   const activeSpot = spots.find((s) => s.id === selectedMapSpotId) || spots[0];
   const city = getCurrentCity();
   const cover = activeSpot.cover || CATEGORY_COVER_FALLBACK[activeSpot.category] || 'assets/sz_bay_park.jpg';
   const navUrl = buildNavMapUrl(city.name, activeSpot.name);
   const isSaved = state.savedSpotIds.includes(activeSpot.id);
+  const inSat = state.weekendPlan.saturday.includes(activeSpot.id);
+  const distKm = getSpotDistanceKm(activeSpot);
+  const alertInfo = getSpotAlert(activeSpot);
 
   sidebar.innerHTML = `
     <div>
@@ -605,70 +924,91 @@ function renderCityMap(spots) {
       <div class="detail-badges-row" style="margin-bottom:8px;">
         <span class="pill-badge is-blue">📍 ${escapeHtml(activeSpot.district)}</span>
         <span class="pill-badge is-mint">👶 ${escapeHtml(activeSpot.ageLabel)}</span>
+        ${distKm != null ? `<span class="pill-badge is-blue">距你 ${formatDistanceLabel(distKm)}</span>` : ''}
       </div>
-      <h3 style="margin:0 0 8px; font-size:1.08rem; font-weight:800; line-height:1.35;">
+      <h3 style="margin:0 0 8px; font-size:1.06rem; font-weight:800; line-height:1.35;">
         ${escapeHtml(activeSpot.name)}
       </h3>
-      <p style="margin:0 0 10px; font-size:0.86rem; color:var(--text-secondary);">
+      <p style="margin:0 0 10px; font-size:0.85rem; color:var(--text-secondary);">
         ${escapeHtml(activeSpot.summary)}
       </p>
-      <div class="spot-play-preview" style="margin-bottom:12px;">
+      ${
+        alertInfo
+          ? `<div class="meta-tag ${alertInfo.isClosed ? 'is-alert' : 'is-indoor'}" style="display:inline-block; margin-bottom:10px;">${escapeHtml(alertInfo.short)}</div>`
+          : ''
+      }
+      <div class="spot-play-preview" style="margin-bottom:10px; min-height:auto;">
         <strong>玩什么：</strong>${escapeHtml((activeSpot.highlights || [])[0] || activeSpot.summary)}
       </div>
-      <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:14px;">
+      <div style="font-size:0.79rem; color:var(--text-muted);">
         🚇 ${escapeHtml(activeSpot.transport || '导航搜索地点名称直达')}
       </div>
     </div>
 
-    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+    <div style="display:flex; flex-wrap:wrap; gap:7px; padding-top:4px;">
       <button class="btn btn-primary btn-sm" data-action="open-detail" data-spot-id="${escapeHtml(activeSpot.id)}" type="button">
-        查看完整攻略
+        看攻略
       </button>
       <a class="btn btn-mint btn-sm" href="${navUrl}" target="_blank" rel="noopener noreferrer">
-        🧭 高德一键导航
+        🧭 导航
       </a>
       <button class="btn btn-soft btn-sm" data-action="toggle-save" data-spot-id="${escapeHtml(activeSpot.id)}" type="button">
         ${isSaved ? '♥ 已收藏' : '♡ 收藏'}
+      </button>
+      <button class="btn btn-outline btn-sm" data-quick-sat="${escapeHtml(activeSpot.id)}" type="button">
+        ${inSat ? '✓ 周六已排' : '+ 周六'}
       </button>
     </div>
   `;
 }
 
 /* ==========================================================================
-   卡片与探索结果统一渲染
+   地点卡片与探索结果统一渲染
    ========================================================================== */
-function renderSpotCardHtml(spot) {
+function renderSpotCardHtml(spot, showCityTag = false) {
   const isSaved = state.savedSpotIds.includes(spot.id);
   const isVisited = (state.visitedSpotIds || []).includes(spot.id);
+  const isComparing = (state.compareSpotIds || []).includes(spot.id);
   const env = getEnvLabel(spot.environment);
   const cat = getCategoryMeta(spot.category);
   const spotPhotos = getPhotosForSpot(spot.id);
   const previewHighlight = (spot.highlights && spot.highlights[0]) || spot.summary;
   const coverSrc = spot.cover || CATEGORY_COVER_FALLBACK[spot.category] || 'assets/sz_bay_park.jpg';
+  const distKm = getSpotDistanceKm(spot);
+  const alertInfo = getSpotAlert(spot);
 
   const amenityBadges = [];
   if (spot.priceLevel === 'free' || (spot.amenities || []).includes('free')) {
     amenityBadges.push('<span class="meta-tag is-free">🎟️ 免费</span>');
   }
   if (spot.environment === 'indoor' || (spot.amenities || []).includes('indoor')) {
-    amenityBadges.push('<span class="meta-tag is-indoor">❄️ 室内/雨天可玩</span>');
+    amenityBadges.push('<span class="meta-tag is-indoor">❄️ 室内空调</span>');
+  }
+  if (alertInfo) {
+    amenityBadges.push(
+      `<span class="meta-tag ${alertInfo.isClosed ? 'is-alert' : 'is-indoor'}">${escapeHtml(alertInfo.short)}</span>`
+    );
   }
   if ((spot.amenities || []).includes('stroller')) {
     amenityBadges.push('<span class="meta-tag">👶 推车友好</span>');
   }
   if ((spot.amenities || []).includes('nursing')) {
-    amenityBadges.push('<span class="meta-tag">🍼 有母婴室</span>');
+    amenityBadges.push('<span class="meta-tag">🍼 母婴室</span>');
   }
   if ((spot.amenities || []).includes('metro')) {
     amenityBadges.push('<span class="meta-tag">🚇 地铁直达</span>');
   }
 
+  const districtBadgeText = showCityTag
+    ? `${getCityNameById(spot.cityId)} · ${spot.district}`
+    : spot.district;
+
   return `
     <article class="spot-card" data-spot-id="${escapeHtml(spot.id)}">
       <div class="spot-cover-wrap" data-action="open-detail" data-spot-id="${escapeHtml(spot.id)}">
-        <img class="spot-cover-img" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(spot.name)}" />
+        <img class="spot-cover-img" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(spot.name)}" loading="lazy" decoding="async" />
         <div class="spot-top-badges">
-          <span class="pill-badge">${escapeHtml(spot.district)}</span>
+          <span class="pill-badge">${escapeHtml(districtBadgeText)}</span>
           <span class="pill-badge ${env.cls}">${cat.icon} ${env.text}</span>
         </div>
         ${isVisited ? '<span class="spot-visited-badge">✓ 去过</span>' : ''}
@@ -680,6 +1020,7 @@ function renderSpotCardHtml(spot) {
           title="${isSaved ? '取消收藏' : '收藏到遛娃清单'}"
           aria-label="${isSaved ? '取消收藏' : '收藏到遛娃清单'}"
         >${isSaved ? '♥' : '♡'}</button>
+        ${distKm != null ? `<span class="spot-distance-badge">📍 距你 ${formatDistanceLabel(distKm)}</span>` : ''}
         <span class="spot-age-overlay">👶 ${escapeHtml(spot.ageLabel)}</span>
         ${
           spotPhotos.length > 0
@@ -690,7 +1031,7 @@ function renderSpotCardHtml(spot) {
 
       <div class="spot-body">
         <div class="spot-head">
-          <h3 class="spot-name" data-action="open-detail" data-spot-id="${escapeHtml(spot.id)}">
+          <h3 class="spot-name" data-action="open-detail" data-spot-id="${escapeHtml(spot.id)}" title="${escapeHtml(spot.name)}">
             ${escapeHtml(spot.name)}
           </h3>
           <span class="spot-rating">★ ${(spot.rating || 4.8).toFixed(1)}</span>
@@ -702,20 +1043,28 @@ function renderSpotCardHtml(spot) {
         </div>
 
         <div class="spot-meta-tags">
-          ${amenityBadges.slice(0, 4).join('')}
+          ${amenityBadges.slice(0, 3).join('')}
         </div>
 
         <div class="spot-footer">
           <span class="spot-price-text" title="${escapeHtml(spot.priceText)}">
-            ${escapeHtml(spot.priceText)}
+            ${escapeHtml(getShortPrice(spot))}
           </span>
           <div class="spot-card-btns">
+            <button
+              class="btn btn-compare btn-sm ${isComparing ? 'is-active' : ''}"
+              data-action="toggle-compare"
+              data-spot-id="${escapeHtml(spot.id)}"
+              type="button"
+              title="${isComparing ? '移出横向对比' : '加入横向对比（最多3处）'}"
+            >${isComparing ? '✓ 对比' : '⚖️ 对比'}</button>
             <button
               class="btn btn-soft btn-sm"
               data-action="share-spot"
               data-spot-id="${escapeHtml(spot.id)}"
               type="button"
-            >📤 分享</button>
+              title="生成安利海报与微信文案"
+            >📤</button>
             <button
               class="btn btn-primary btn-sm"
               data-action="open-detail"
@@ -773,7 +1122,7 @@ function renderExploreResults() {
     return;
   }
 
-  grid.innerHTML = list.map(renderSpotCardHtml).join('');
+  grid.innerHTML = list.map((s) => renderSpotCardHtml(s, false)).join('');
 }
 
 function resetFilters() {
@@ -793,14 +1142,197 @@ function resetFilters() {
 }
 
 /* ==========================================================================
-   地点详情弹窗（含行前出门装备打包清单 + 一键导航 + 去过打卡）
+   2-3 处地点横向对比（悬浮托盘 + 对比表格弹窗 + 一键复制给另一半）
    ========================================================================== */
-function openSpotDetail(spotId) {
+function toggleCompareSpot(spotId) {
+  if (!Array.isArray(state.compareSpotIds)) state.compareSpotIds = [];
+  const idx = state.compareSpotIds.indexOf(spotId);
+  if (idx >= 0) {
+    state.compareSpotIds.splice(idx, 1);
+    showToast('已移出对比栏');
+  } else {
+    if (state.compareSpotIds.length >= 3) {
+      showToast('最多同时对比 3 处遛娃地点哦，先移除 1 处再添加');
+      return;
+    }
+    state.compareSpotIds.push(spotId);
+    const left = 2 - state.compareSpotIds.length;
+    showToast(
+      left > 0
+        ? `已加入对比（再选 ${left} 处即可横向对比）`
+        : '已加入对比！点击底部「开始对比」查看全维度 PK ⚖️'
+    );
+  }
+  saveState(state);
+  renderCompareTray();
+  renderExploreResults();
+  if (activeView === 'saved') renderSavedView();
+}
+
+function renderCompareTray() {
+  const validIds = (state.compareSpotIds || []).filter((id) => Boolean(getSpotById(id)));
+  if (validIds.length !== (state.compareSpotIds || []).length) {
+    state.compareSpotIds = validIds;
+    saveState(state);
+  }
+
+  const tray = document.getElementById('compareTray');
+  const hasItems = validIds.length > 0;
+  tray.hidden = !hasItems;
+  document.body.classList.toggle('has-compare-tray', hasItems);
+  if (!hasItems) return;
+
+  document.getElementById('compareCountText').textContent = String(validIds.length);
+  document.getElementById('compareTrayChips').innerHTML = validIds
+    .map((id) => {
+      const s = getSpotById(id);
+      return `
+        <button class="compare-chip" data-remove-compare="${escapeHtml(id)}" type="button" title="点击移出对比">
+          <span>${escapeHtml(getShortName(s.name))}</span>
+          <span>✕</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  const openBtn = document.getElementById('openCompareModalBtn');
+  openBtn.disabled = validIds.length < 2;
+  openBtn.textContent = validIds.length < 2 ? '再选 1 处对比' : `开始对比 (${validIds.length})`;
+}
+
+function openCompareModal() {
+  const spots = (state.compareSpotIds || []).map(getSpotById).filter(Boolean);
+  if (spots.length < 2) {
+    showToast('请至少选择 2 处遛娃地点再开始横向对比哦 ⚖️');
+    return;
+  }
+
+  const rows = [
+    {
+      label: '📍 片区 & 距离',
+      render: (s) => {
+        const d = getSpotDistanceKm(s);
+        return `${escapeHtml(getCityNameById(s.cityId))} · ${escapeHtml(s.district)}${d != null ? `<br><span style="color:var(--brand-mint); font-weight:700;">距你约 ${formatDistanceLabel(d)}</span>` : ''}`;
+      },
+    },
+    { label: '👶 适合年龄', render: (s) => `<strong>${escapeHtml(s.ageLabel)}</strong><br><span style="color:var(--text-muted); font-size:0.79rem;">${escapeHtml(s.ageNote || '')}</span>` },
+    {
+      label: '🌤️ 天气适应',
+      render: (s) => {
+        const env = getEnvLabel(s.environment);
+        return `<span class="pill-badge ${env.cls}">${env.text}</span>`;
+      },
+    },
+    { label: '💰 费用参考', render: (s) => `<strong style="color:var(--brand-mint);">${escapeHtml(s.priceText)}</strong>` },
+    {
+      label: '⏰ 开放与预约',
+      render: (s) => {
+        const al = getSpotAlert(s);
+        return `${escapeHtml(s.openTime || '全天开放')}${al ? `<br><span class="meta-tag ${al.isClosed ? 'is-alert' : 'is-indoor'}" style="display:inline-block; margin-top:4px;">${escapeHtml(al.short)}</span>` : ''}`;
+      },
+    },
+    { label: '⏱️ 时长 & 人流', render: (s) => `${escapeHtml(s.duration || '2-4小时')}<br><span style="color:var(--text-muted);">人流：${escapeHtml(s.crowdLevel || '适中')}</span>` },
+    { label: '🍼 母婴与推车', render: (s) => `母婴：${escapeHtml(s.facilityDetail?.nursing || '基础配套')}<br>推车：${escapeHtml(s.facilityDetail?.stroller || '友好')}` },
+    { label: '🚇 交通停车', render: (s) => escapeHtml(s.transport || '导航直达') },
+    { label: '💡 避坑提醒', render: (s) => escapeHtml(s.tips || '备齐水杯与防晒装备') },
+    {
+      label: '✅ 快速决定',
+      render: (s) => {
+        const inSat = state.weekendPlan.saturday.includes(s.id);
+        const inSun = state.weekendPlan.sunday.includes(s.id);
+        return `
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <button class="btn ${inSat ? 'btn-primary' : 'btn-soft'} btn-sm" data-compare-plan="saturday" data-spot-id="${escapeHtml(s.id)}" type="button">${inSat ? '✓ 已安排周六' : '📅 选它去周六'}</button>
+            <button class="btn ${inSun ? 'btn-mint' : 'btn-outline'} btn-sm" data-compare-plan="sunday" data-spot-id="${escapeHtml(s.id)}" type="button">${inSun ? '✓ 已安排周日' : '📅 选它去周日'}</button>
+          </div>
+        `;
+      },
+    },
+  ];
+
+  const body = document.getElementById('compareModalBody');
+  body.innerHTML = `
+    <div class="compare-table-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th class="compare-row-head">对比维度</th>
+            ${spots
+              .map(
+                (s) => `
+              <th class="compare-col-head">
+                <img class="compare-col-cover" src="${escapeHtml(s.cover || CATEGORY_COVER_FALLBACK[s.category])}" alt="${escapeHtml(s.name)}" />
+                <div class="compare-col-title">${escapeHtml(s.name)}</div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                  <span class="spot-rating">★ ${(s.rating || 4.8).toFixed(1)}</span>
+                  <button class="btn btn-ghost btn-sm" data-compare-open-detail="${escapeHtml(s.id)}" type="button">看详情</button>
+                </div>
+              </th>
+            `
+              )
+              .join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `
+            <tr>
+              <th class="compare-row-head">${r.label}</th>
+              ${spots.map((s) => `<td>${r.render(s)}</td>`).join('')}
+            </tr>
+          `
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="compare-footer-bar">
+      <span style="font-size:0.82rem; color:var(--text-muted);">纠结选哪个？一键复制对比结果发给另一半一起拍板！</span>
+      <button id="copyCompareWechatBtn" class="btn btn-mint btn-sm" type="button">📋 复制对比发给另一半</button>
+    </div>
+  `;
+
+  body.querySelectorAll('[data-compare-plan]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      toggleWeekendPlan(btn.dataset.comparePlan, btn.dataset.spotId);
+      openCompareModal();
+    });
+  });
+
+  body.querySelectorAll('[data-compare-open-detail]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closeModal('compareModal');
+      openSpotDetail(btn.dataset.compareOpenDetail);
+    });
+  });
+
+  document.getElementById('copyCompareWechatBtn')?.addEventListener('click', () => {
+    const lines = spots.map(
+      (s, i) =>
+        `选项${i + 1}：【${s.district}】${s.name}\n  • 年龄：${s.ageLabel} ｜ 费用：${getShortPrice(s)} ｜ ${getEnvLabel(s.environment).text}\n  • 玩什么：${(s.highlights || [])[0] || s.summary}\n  • 贴士：${s.tips}`
+    );
+    const msg = `⚖️ 【本周末遛娃候选对比】帮看看这 ${spots.length} 个地方周末去哪个更合适？\n\n${lines.join('\n\n')}`;
+    copyText(msg, '已复制对比文案，快发给另一半投票吧 ⚖️');
+  });
+
+  openModal('compareModal');
+}
+
+/* ==========================================================================
+   地点详情弹窗 v3（保留滚动位置 + 闭馆提醒 + 自定义装备 + 周边顺路连玩）
+   ========================================================================== */
+function openSpotDetail(spotId, preserveScroll = false) {
   const spot = getSpotById(spotId);
   if (!spot) return;
+
+  const body = document.getElementById('spotDetailBody');
+  const prevScrollTop = preserveScroll ? body.scrollTop : 0;
+
   const city = getAllCities().find((c) => c.id === spot.cityId) || getCurrentCity();
   const isSaved = state.savedSpotIds.includes(spot.id);
   const isVisited = (state.visitedSpotIds || []).includes(spot.id);
+  const isComparing = (state.compareSpotIds || []).includes(spot.id);
   const inSat = state.weekendPlan.saturday.includes(spot.id);
   const inSun = state.weekendPlan.sunday.includes(spot.id);
   const spotPhotos = getPhotosForSpot(spot.id);
@@ -808,19 +1340,31 @@ function openSpotDetail(spotId) {
   const cat = getCategoryMeta(spot.category);
   const coverSrc = spot.cover || CATEGORY_COVER_FALLBACK[spot.category] || 'assets/sz_bay_park.jpg';
   const navUrl = buildNavMapUrl(city.name, spot.name);
+  const distKm = getSpotDistanceKm(spot);
+  const alertInfo = getSpotAlert(spot);
+  const nearbySpots = getNearbySpotsForSpot(spot, 3);
 
-  const packingItems = getPackingItemsForSpot(spot);
+  const { defaults, customs, all: packingItems } = getPackingItemsForSpot(spot);
   const checkedIndices = new Set(state.packingChecks[spot.id] || []);
+  const checkedCount = packingItems.filter((_, idx) => checkedIndices.has(idx)).length;
 
   document.getElementById('detailModalTitle').textContent = spot.name;
-  const body = document.getElementById('spotDetailBody');
   body.innerHTML = `
     <img class="detail-hero-img" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(spot.name)}" />
+
+    ${
+      alertInfo
+        ? `<div class="detail-alert-banner ${alertInfo.isClosed ? 'is-closed' : ''}">
+            <span>${escapeHtml(alertInfo.full)}</span>
+          </div>`
+        : ''
+    }
 
     <div class="detail-badges-row">
       <span class="pill-badge is-blue">📍 ${escapeHtml(city.name)} · ${escapeHtml(spot.district)}</span>
       <span class="pill-badge ${env.cls}">${cat.icon} ${env.text}</span>
       <span class="pill-badge is-blue">👶 ${escapeHtml(spot.ageLabel)}</span>
+      ${distKm != null ? `<span class="pill-badge is-mint">🧭 距你约 ${formatDistanceLabel(distKm)}</span>` : ''}
       <span class="spot-rating">★ ${(spot.rating || 4.8).toFixed(1)} 好评</span>
       ${isVisited ? '<span class="pill-badge is-mint">✅ 带娃去过啦</span>' : ''}
     </div>
@@ -885,26 +1429,64 @@ function openSpotDetail(spotId) {
     </div>
 
     <div class="detail-block">
-      <h3>🎒 行前出门装备清单（出发前逐项打勾）</h3>
+      <div class="packing-header-row">
+        <h3 style="margin:0;">
+          🎒 行前出门装备清单
+          <span id="detailPackingProgress" class="packing-progress-pill">已备 ${checkedCount} / ${packingItems.length}</span>
+        </h3>
+        <button id="detailResetPackingBtn" class="btn btn-ghost btn-sm" type="button">↺ 重置勾选</button>
+      </div>
       <div class="packing-list">
         ${packingItems
           .map((item, idx) => {
             const checked = checkedIndices.has(idx);
+            const isCustomItem = idx >= defaults.length;
+            const customIdx = idx - defaults.length;
             return `
             <label class="packing-item ${checked ? 'is-checked' : ''}">
               <input type="checkbox" data-pack-spot="${escapeHtml(spot.id)}" data-pack-idx="${idx}" ${checked ? 'checked' : ''} />
               <span>${escapeHtml(item)}</span>
+              ${
+                isCustomItem
+                  ? `<button class="packing-item-del" data-del-custom-pack="${customIdx}" type="button" title="删除自定义物品">✕</button>`
+                  : ''
+              }
             </label>
           `;
           })
           .join('')}
       </div>
+      <form id="detailAddPackingForm" class="packing-add-form">
+        <input id="detailAddPackingInput" class="packing-add-input" type="text" placeholder="+ 补充自家必带物品（如：奶粉/奶瓶、平衡车、防晒帽）" maxlength="32" />
+        <button class="btn btn-soft btn-sm" type="submit">添加</button>
+      </form>
     </div>
 
     <div class="detail-block">
       <h3>💡 宝爸宝妈避坑 & 装备提醒</h3>
       <div class="tips-callout">${escapeHtml(spot.tips || '带齐防晒、驱蚊水、湿巾和一套换洗衣物。')}</div>
     </div>
+
+    ${
+      nearbySpots.length > 0
+        ? `<div class="detail-block">
+            <h3>🧭 附近顺路连玩推荐（同城半日/一日组合）</h3>
+            <div class="nearby-spots-grid">
+              ${nearbySpots
+                .map(
+                  ({ spot: ns, km }) => `
+                <button class="nearby-spot-card" data-jump-spot="${escapeHtml(ns.id)}" type="button">
+                  <span class="nearby-spot-dist">📍 距此约 ${formatDistanceLabel(km)}</span>
+                  <span class="nearby-spot-name">${escapeHtml(getShortName(ns.name))}</span>
+                  <span class="nearby-spot-meta">${escapeHtml(ns.district)} · ${escapeHtml(getShortPrice(ns))}</span>
+                </button>
+              `
+                )
+                .join('')}
+            </div>
+          </div>`
+        : ''
+    }
 
     <div class="detail-block">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
@@ -944,6 +1526,9 @@ function openSpotDetail(spotId) {
       <button id="detailToggleVisitedBtn" class="btn ${isVisited ? 'btn-mint' : 'btn-outline'}" type="button">
         ${isVisited ? '✅ 已带娃去过' : '👣 标记带娃去过'}
       </button>
+      <button id="detailToggleCompareBtn" class="btn ${isComparing ? 'btn-primary' : 'btn-outline'}" type="button">
+        ${isComparing ? '✓ 已在对比栏' : '⚖️ 加入对比'}
+      </button>
       <button id="detailToggleSatBtn" class="btn ${inSat ? 'btn-primary' : 'btn-soft'}" type="button">
         ${inSat ? '✓ 已安排周六' : '📅 加入周六'}
       </button>
@@ -953,6 +1538,11 @@ function openSpotDetail(spotId) {
       <button id="detailShareBtn" class="btn btn-primary" type="button">
         📤 生成安利海报 / 分享
       </button>
+      ${
+        spot.isCustom
+          ? `<button id="detailDeleteCustomBtn" class="btn btn-ghost btn-sm" style="color:var(--brand-coral); margin-left:auto;" type="button">🗑️ 删除自建地点</button>`
+          : ''
+      }
     </div>
   `;
 
@@ -963,26 +1553,83 @@ function openSpotDetail(spotId) {
 
   document.getElementById('detailToggleSaveBtn').addEventListener('click', () => {
     toggleSaveSpot(spot.id);
-    openSpotDetail(spot.id);
+    openSpotDetail(spot.id, true);
   });
 
   document.getElementById('detailToggleVisitedBtn').addEventListener('click', () => {
     toggleVisitedSpot(spot.id);
-    openSpotDetail(spot.id);
+    openSpotDetail(spot.id, true);
+  });
+
+  document.getElementById('detailToggleCompareBtn').addEventListener('click', () => {
+    toggleCompareSpot(spot.id);
+    openSpotDetail(spot.id, true);
   });
 
   document.getElementById('detailToggleSatBtn').addEventListener('click', () => {
     toggleWeekendPlan('saturday', spot.id);
-    openSpotDetail(spot.id);
+    openSpotDetail(spot.id, true);
   });
 
   document.getElementById('detailToggleSunBtn').addEventListener('click', () => {
     toggleWeekendPlan('sunday', spot.id);
-    openSpotDetail(spot.id);
+    openSpotDetail(spot.id, true);
   });
 
   document.getElementById('detailShareBtn').addEventListener('click', () => {
     openShareSpotModal(spot.id);
+  });
+
+  document.getElementById('detailDeleteCustomBtn')?.addEventListener('click', () => {
+    state.customSpots = (state.customSpots || []).filter((s) => s.id !== spot.id);
+    state.savedSpotIds = state.savedSpotIds.filter((id) => id !== spot.id);
+    state.visitedSpotIds = state.visitedSpotIds.filter((id) => id !== spot.id);
+    state.compareSpotIds = (state.compareSpotIds || []).filter((id) => id !== spot.id);
+    state.weekendPlan.saturday = state.weekendPlan.saturday.filter((id) => id !== spot.id);
+    state.weekendPlan.sunday = state.weekendPlan.sunday.filter((id) => id !== spot.id);
+    saveState(state);
+    closeModal('spotDetailModal');
+    updateHeaderCounts();
+    renderScenarioCards();
+    renderFilterControls();
+    renderExploreResults();
+    renderCompareTray();
+    if (activeView === 'saved') renderSavedView();
+    showToast(`已删除自建地点「${spot.name}」`);
+  });
+
+  document.getElementById('detailResetPackingBtn').addEventListener('click', () => {
+    state.packingChecks[spot.id] = [];
+    saveState(state);
+    openSpotDetail(spot.id, true);
+    showToast('已重置该地点的装备勾选状态');
+  });
+
+  document.getElementById('detailAddPackingForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('detailAddPackingInput');
+    const val = input.value.trim();
+    if (!val) return;
+    if (!state.customPackingItems) state.customPackingItems = {};
+    if (!Array.isArray(state.customPackingItems[spot.id])) state.customPackingItems[spot.id] = [];
+    state.customPackingItems[spot.id].push(val);
+    saveState(state);
+    openSpotDetail(spot.id, true);
+    showToast(`已添加必带物品「${val}」🎒`);
+  });
+
+  body.querySelectorAll('[data-del-custom-pack]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const ci = Number(btn.dataset.delCustomPack);
+      const arr = state.customPackingItems?.[spot.id] || [];
+      arr.splice(ci, 1);
+      state.customPackingItems[spot.id] = arr;
+      state.packingChecks[spot.id] = [];
+      saveState(state);
+      openSpotDetail(spot.id, true);
+    });
   });
 
   body.querySelectorAll('[data-pack-spot]').forEach((cb) => {
@@ -995,14 +1642,31 @@ function openSpotDetail(spotId) {
       state.packingChecks[sid] = Array.from(curr);
       saveState(state);
       cb.closest('.packing-item').classList.toggle('is-checked', cb.checked);
+      const total = getPackingItemsForSpot(spot).all.length;
+      const done = Array.from(curr).filter((i) => i < total).length;
+      const pill = document.getElementById('detailPackingProgress');
+      if (pill) pill.textContent = `已备 ${done} / ${total}`;
+    });
+  });
+
+  body.querySelectorAll('[data-jump-spot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openSpotDetail(btn.dataset.jumpSpot, false);
     });
   });
 
   openModal('spotDetailModal');
+  if (preserveScroll) {
+    requestAnimationFrame(() => {
+      body.scrollTop = prevScrollTop;
+    });
+  } else {
+    body.scrollTop = 0;
+  }
 }
 
 /* ==========================================================================
-   收藏、去过足迹 & 周末行程规划
+   收藏、去过足迹、周末排班表 v3 与自动合并行前装备总清单
    ========================================================================== */
 function toggleSaveSpot(spotId) {
   const idx = state.savedSpotIds.indexOf(spotId);
@@ -1049,11 +1713,86 @@ function toggleWeekendPlan(day, spotId) {
   }
   saveState(state);
   updateHeaderCounts();
+  renderExploreResults();
   if (activeView === 'saved') renderSavedView();
 }
 
+function moveWeekendPlanItem(day, spotId, delta) {
+  const list = state.weekendPlan[day] || [];
+  const idx = list.indexOf(spotId);
+  const next = idx + delta;
+  if (idx < 0 || next < 0 || next >= list.length) return;
+  [list[idx], list[next]] = [list[next], list[idx]];
+  saveState(state);
+  renderSavedView();
+}
+
+function swapWeekendPlanDay(fromDay, spotId) {
+  const toDay = fromDay === 'saturday' ? 'sunday' : 'saturday';
+  state.weekendPlan[fromDay] = (state.weekendPlan[fromDay] || []).filter((id) => id !== spotId);
+  if (!state.weekendPlan[toDay].includes(spotId)) {
+    state.weekendPlan[toDay].push(spotId);
+  }
+  saveState(state);
+  renderSavedView();
+  showToast(`已调至${toDay === 'saturday' ? '周六' : '周日'}行程 📅`);
+}
+
+function autoPlanWeekendForCurrentCity() {
+  const city = getCurrentCity();
+  const citySpots = getCitySpots(city.id);
+  if (citySpots.length < 2) {
+    showToast(`${city.name}目前收录地点不足 2 处，先补充几个宝藏地点吧！`);
+    return;
+  }
+
+  // 周六优先：户外公园 / 海边 / 游乐场 / 动物园高分点位
+  const outdoorPool = citySpots
+    .filter((s) => s.environment !== 'indoor')
+    .sort((a, b) => (b.rating || 4.8) - (a.rating || 4.8));
+  const satPick =
+    outdoorPool[Math.floor(Math.random() * Math.min(4, outdoorPool.length))] || citySpots[0];
+
+  // 周日优先：全室内空调 / 科博馆 / 海洋馆作为晴雨兜底，且不与周六重复
+  const indoorPool = citySpots
+    .filter((s) => s.id !== satPick.id && (s.environment === 'indoor' || s.category === 'science'))
+    .sort((a, b) => (b.rating || 4.8) - (a.rating || 4.8));
+  const fallbackPool = citySpots.filter((s) => s.id !== satPick.id);
+  const sunPick =
+    indoorPool[Math.floor(Math.random() * Math.min(4, indoorPool.length))] ||
+    fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+
+  state.weekendPlan.saturday = [satPick.id];
+  state.weekendPlan.sunday = sunPick ? [sunPick.id] : [];
+  [satPick.id, sunPick?.id].filter(Boolean).forEach((id) => {
+    if (!state.savedSpotIds.includes(id)) state.savedSpotIds.unshift(id);
+  });
+  saveState(state);
+  updateHeaderCounts();
+  renderSavedView();
+  showToast(`✨ 已为${city.name}生成「周六户外 + 周日室内/科普」黄金两天方案！`);
+}
+
+function getMergedWeekendPackingItems() {
+  const plannedIds = Array.from(
+    new Set([...(state.weekendPlan.saturday || []), ...(state.weekendPlan.sunday || [])])
+  );
+  const spots = plannedIds.map(getSpotById).filter(Boolean);
+  const seen = new Set();
+  const items = [];
+  for (const spot of spots) {
+    const { all } = getPackingItemsForSpot(spot);
+    for (const item of all) {
+      if (!seen.has(item)) {
+        seen.add(item);
+        items.push(item);
+      }
+    }
+  }
+  return items;
+}
+
 function renderSavedView() {
-  // 城市探索进度
   const city = getCurrentCity();
   const citySpots = getCitySpots(city.id);
   const visitedInCity = citySpots.filter((s) => (state.visitedSpotIds || []).includes(s.id)).length;
@@ -1062,53 +1801,131 @@ function renderSavedView() {
   document.getElementById('visitedCountText').textContent = `${visitedInCity} / ${citySpots.length}（${pct}%）`;
   document.getElementById('progressBarFill').style.width = `${pct}%`;
 
-  const renderDayList = (day, containerId, countId) => {
-    const ids = state.weekendPlan[day] || [];
-    const spots = ids.map(getSpotById).filter(Boolean);
+  const satSpots = (state.weekendPlan.saturday || []).map(getSpotById).filter(Boolean);
+  const sunSpots = (state.weekendPlan.sunday || []).map(getSpotById).filter(Boolean);
+
+  const summaryEl = document.getElementById('weekendPlanSummary');
+  if (satSpots.length + sunSpots.length > 0) {
+    const freeCount = [...satSpots, ...sunSpots].filter((s) => s.priceLevel === 'free').length;
+    summaryEl.textContent = `已安排周六 ${satSpots.length} 处、周日 ${sunSpots.length} 处（其中免费点位 ${freeCount} 处）· 支持排序、写备注与一键导航`;
+  } else {
+    summaryEl.textContent = '还没排班？点击右侧「✨ 一键智能排周末」秒生成两天松弛方案';
+  }
+
+  const renderDayList = (day, spots, containerId, countId) => {
     document.getElementById(countId).textContent = `${spots.length} 处`;
     const el = document.getElementById(containerId);
     if (spots.length === 0) {
-      el.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem; padding:12px 0;">暂未安排，点开任意地点攻略即可一键加入${day === 'saturday' ? '周六' : '周日'}行程。</div>`;
+      el.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem; padding:12px 0;">暂未安排，点开任意地点攻略或点击上方「✨ 一键智能排周末」即可快速排班。</div>`;
       return;
     }
     el.innerHTML = spots
-      .map(
-        (s) => `
-      <div class="plan-item">
-        <div class="plan-item-info">
-          <div class="plan-item-name" data-action="open-detail" data-spot-id="${escapeHtml(s.id)}">${escapeHtml(s.name)}</div>
-          <div class="plan-item-meta">${escapeHtml(s.district)} · ${escapeHtml(s.ageLabel)} · ${escapeHtml(s.duration || '2-4小时')}</div>
+      .map((s, idx) => {
+        const spotCityName = getCityNameById(s.cityId);
+        const navUrl = buildNavMapUrl(spotCityName, s.name);
+        const noteVal = state.planNotes?.[s.id] || '';
+        return `
+        <div class="plan-item">
+          <div class="plan-item-top">
+            <div class="plan-item-info">
+              <div class="plan-item-name" data-action="open-detail" data-spot-id="${escapeHtml(s.id)}">
+                ${idx + 1}. ${escapeHtml(s.name)}
+              </div>
+              <div class="plan-item-meta">
+                ${escapeHtml(spotCityName)}·${escapeHtml(s.district)} · ${escapeHtml(s.ageLabel)} · ${escapeHtml(getShortPrice(s))}
+              </div>
+            </div>
+            <div class="plan-item-controls">
+              ${idx > 0 ? `<button class="plan-mini-btn" data-move-day="${day}" data-spot-id="${escapeHtml(s.id)}" data-delta="-1" type="button" title="上移">↑</button>` : ''}
+              ${idx < spots.length - 1 ? `<button class="plan-mini-btn" data-move-day="${day}" data-spot-id="${escapeHtml(s.id)}" data-delta="1" type="button" title="下移">↓</button>` : ''}
+              <button class="plan-mini-btn" data-swap-day="${day}" data-spot-id="${escapeHtml(s.id)}" type="button" title="换到另一天">⇄ ${day === 'saturday' ? '周日' : '周六'}</button>
+              <a class="plan-mini-btn" href="${navUrl}" target="_blank" rel="noopener noreferrer" title="高德地图导航">🧭</a>
+              <button class="plan-mini-btn is-danger" data-remove-day="${day}" data-spot-id="${escapeHtml(s.id)}" type="button" title="移出行程">✕</button>
+            </div>
+          </div>
+          <input
+            class="plan-note-input"
+            type="text"
+            data-plan-note-spot="${escapeHtml(s.id)}"
+            value="${escapeHtml(noteVal)}"
+            placeholder="📝 添加出发备注（如：9:30出发 / 提前约停车 / 带平衡车）"
+            maxlength="48"
+          />
         </div>
-        <button class="btn btn-ghost btn-sm" data-remove-day="${day}" data-spot-id="${escapeHtml(s.id)}" type="button">移除</button>
-      </div>
-    `
-      )
+      `;
+      })
       .join('');
   };
 
-  renderDayList('saturday', 'saturdayPlanList', 'satCount');
-  renderDayList('sunday', 'sundayPlanList', 'sunCount');
+  renderDayList('saturday', satSpots, 'saturdayPlanList', 'satCount');
+  renderDayList('sunday', sunSpots, 'sundayPlanList', 'sunCount');
 
-  const savedSpots = state.savedSpotIds.map(getSpotById).filter(Boolean);
-  document.getElementById('savedCardsCount').textContent = String(savedSpots.length);
+  // 渲染本周行程自动合并行前装备总清单
+  const mergedItems = getMergedWeekendPackingItems();
+  const packingCard = document.getElementById('weekendPackingCard');
+  packingCard.hidden = mergedItems.length === 0;
+  if (mergedItems.length > 0) {
+    const checks = state.weekendPackingChecks || {};
+    const doneCount = mergedItems.filter((item) => Boolean(checks[item])).length;
+    document.getElementById('weekendPackingProgress').textContent = `已备 ${doneCount} / ${mergedItems.length}`;
+    document.getElementById('weekendPackingList').innerHTML = mergedItems
+      .map((item) => {
+        const isChecked = Boolean(checks[item]);
+        return `
+        <label class="packing-item ${isChecked ? 'is-checked' : ''}">
+          <input type="checkbox" data-weekend-pack="${escapeHtml(item)}" ${isChecked ? 'checked' : ''} />
+          <span>${escapeHtml(item)}</span>
+        </label>
+      `;
+      })
+      .join('');
+  }
+
+  // 渲染收藏列表（支持「当前城市 / 全部城市」切换）
+  document.getElementById('savedScopeCityBtn').classList.toggle('is-active', savedScope === 'city');
+  document.getElementById('savedScopeAllBtn').classList.toggle('is-active', savedScope === 'all');
+
+  const allSavedSpots = state.savedSpotIds.map(getSpotById).filter(Boolean);
+  const visibleSaved =
+    savedScope === 'city'
+      ? allSavedSpots.filter((s) => s.cityId === city.id)
+      : allSavedSpots;
+
+  document.getElementById('savedCardsCount').textContent = String(visibleSaved.length);
   const grid = document.getElementById('savedSpotsGrid');
-  if (savedSpots.length === 0) {
+  if (visibleSaved.length === 0) {
+    const hasOtherCity = savedScope === 'city' && allSavedSpots.length > 0;
     grid.innerHTML = `
       <div class="empty-state" style="grid-column:1 / -1;">
         <div class="empty-icon">❤️</div>
-        <h3 class="empty-title">你的遛娃清单还是空的</h3>
-        <p class="empty-desc">去「去哪玩」挑选几个适合自家娃的好去处收藏起来，就能一键生成海报发给宝爸宝妈一起约！</p>
-        <button id="goExploreBtn" class="btn btn-primary" type="button">🗺️ 去挑选遛娃好去处</button>
+        <h3 class="empty-title">${hasOtherCity ? `你在「${escapeHtml(city.name)}」还没有收藏地点` : '你的遛娃清单还是空的'}</h3>
+        <p class="empty-desc">
+          ${
+            hasOtherCity
+              ? `你在其他城市已收藏了 ${allSavedSpots.length} 处宝藏去处，可切换「全部城市」查看，或去「去哪玩」挑选 ${escapeHtml(city.name)} 好去处！`
+              : '去「去哪玩」挑选几个适合自家娃的好去处收藏起来，就能一键生成海报发给宝爸宝妈一起约！'
+          }
+        </p>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button id="goExploreBtn" class="btn btn-primary" type="button">🗺️ 去挑选 ${escapeHtml(city.name)} 遛娃地</button>
+          ${hasOtherCity ? '<button id="switchAllSavedBtn" class="btn btn-soft" type="button">🌍 查看全部城市收藏</button>' : ''}
+        </div>
       </div>
     `;
     document.getElementById('goExploreBtn')?.addEventListener('click', () => switchView('explore'));
+    document.getElementById('switchAllSavedBtn')?.addEventListener('click', () => {
+      savedScope = 'all';
+      renderSavedView();
+    });
   } else {
-    grid.innerHTML = savedSpots.map(renderSpotCardHtml).join('');
+    grid.innerHTML = visibleSaved
+      .map((s) => renderSpotCardHtml(s, savedScope === 'all'))
+      .join('');
   }
 }
 
 /* ==========================================================================
-   实景照片墙（含单帖打卡海报生成 + 宝妈互助留言 + 多图灯箱）
+   实景照片墙 v3（排序 + 昵称记忆 + 留言删除 + 单帖打卡海报 + 多图灯箱）
    ========================================================================== */
 function renderPhotoWall() {
   const city = getCurrentCity();
@@ -1131,15 +1948,23 @@ function renderPhotoWall() {
         class="filter-chip ${activePhotoSpotFilter === s.id ? 'is-active' : ''}"
         data-photo-spot="${escapeHtml(s.id)}"
         type="button"
-      >${escapeHtml(s.name.split('（')[0])}</button>
+      >${escapeHtml(getShortName(s.name))}</button>
     `
     ),
   ].join('');
 
-  const visiblePhotos =
+  let visiblePhotos =
     activePhotoSpotFilter === 'all'
-      ? allPhotos
+      ? [...allPhotos]
       : allPhotos.filter((p) => p.spotId === activePhotoSpotFilter);
+
+  if (activePhotoSort === 'likes') {
+    visiblePhotos.sort((a, b) => {
+      const la = (a.likes || 0) + (state.likedPhotoIds.includes(a.id) ? 1 : 0);
+      const lb = (b.likes || 0) + (state.likedPhotoIds.includes(b.id) ? 1 : 0);
+      return lb - la;
+    });
+  }
 
   document.getElementById('photoCountText').innerHTML = `共展示 <strong>${visiblePhotos.length}</strong> 条现场实拍`;
 
@@ -1175,7 +2000,7 @@ function renderPhotoWall() {
               .map(
                 (src, idx) => `
               <div class="photo-media-item" data-lightbox-post="${escapeHtml(post.id)}" data-lightbox-idx="${idx}">
-                <img src="${escapeHtml(src)}" alt="${escapeHtml(post.spotName)}实景照片" />
+                <img src="${escapeHtml(src)}" alt="${escapeHtml(post.spotName)}实景照片" loading="lazy" decoding="async" />
               </div>
             `
               )
@@ -1184,8 +2009,8 @@ function renderPhotoWall() {
 
           <div class="photo-card-body">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-              <button class="photo-spot-link" style="margin-bottom:0;" data-action="open-detail" data-spot-id="${escapeHtml(post.spotId)}" type="button">
-                📍 ${escapeHtml(post.spotName)}
+              <button class="photo-spot-link" style="margin-bottom:0;" data-action="open-detail" data-spot-id="${escapeHtml(post.spotId)}" type="button" title="${escapeHtml(post.spotName)}">
+                📍 ${escapeHtml(getShortName(post.spotName))}
               </button>
               <span class="spot-rating">${stars}</span>
             </div>
@@ -1225,8 +2050,11 @@ function renderPhotoWall() {
             <div class="photo-comments-box">
               ${comments
                 .map(
-                  (c) =>
-                    `<div class="comment-item"><strong>${escapeHtml(c.author)}：</strong>${escapeHtml(c.text)}</div>`
+                  (c, cIdx) => `
+                  <div class="comment-item">
+                    <span><strong>${escapeHtml(c.author)}：</strong>${escapeHtml(c.text)}</span>
+                    <button class="comment-del-btn" data-del-comment-post="${escapeHtml(post.id)}" data-del-comment-idx="${cIdx}" type="button" title="删除留言">✕</button>
+                  </div>`
                 )
                 .join('')}
               <form class="comment-form" data-comment-post="${escapeHtml(post.id)}">
@@ -1263,6 +2091,9 @@ function openUploadPhotoModal(preselectSpotId = null) {
   renderUploadPreviews();
   document.getElementById('uploadPhotoForm').reset();
   if (preselectSpotId) select.value = preselectSpotId;
+  if (state.userNickname) {
+    document.getElementById('photoAuthorInput').value = state.userNickname;
+  }
   document.getElementById('photoVisitTimeInput').value = '本周末刚去';
   document.querySelectorAll('#photoStarPicker .star-pick-btn').forEach((b) => {
     b.classList.toggle('is-active', Number(b.dataset.star) === 5);
@@ -1306,7 +2137,7 @@ async function handleSelectedPhotoFiles(fileList) {
 }
 
 /* ==========================================================================
-   城市切换 & 新增城市 / 新增地点
+   城市切换 & 新增城市 / 新增地点（支持上传封面图与设施多选）
    ========================================================================== */
 function openCityModal() {
   const cities = getAllCities();
@@ -1341,10 +2172,14 @@ function selectCity(cityId) {
   saveState(state);
   activePhotoSpotFilter = 'all';
   selectedMapSpotId = null;
+  mapZoom = 1;
   filters.district = 'all';
   updateHeaderCounts();
+  renderScenarioCards();
   renderFilterControls();
   renderExploreResults();
+  if (activeView === 'saved') renderSavedView();
+  if (activeView === 'photos') renderPhotoWall();
   if (activeView !== 'explore') {
     switchView('explore');
   }
@@ -1355,8 +2190,11 @@ function selectCity(cityId) {
 
 function openAddSpotModal() {
   const city = getCurrentCity();
+  pendingCustomSpotCover = '';
   document.getElementById('addSpotModalTitle').textContent = `➕ 为「${city.name}」补充遛娃地点`;
   document.getElementById('addSpotForm').reset();
+  document.getElementById('spotCoverPreviewWrap').hidden = true;
+  document.getElementById('spotCoverLabel').textContent = '📷 点击上传一张现场封面图（可选）';
   if (city.districts && city.districts[0]) {
     document.getElementById('spotDistrictInput').placeholder = `例如：${city.districts[0]}`;
   }
@@ -1364,7 +2202,7 @@ function openAddSpotModal() {
 }
 
 /* ==========================================================================
-   分享功能：地点海报 / 清单海报 / 实景拍立得海报 + 微信文案 + 原生分享
+   分享功能：地点海报 / 清单海报 / 两天行程海报 / 拍立得打卡海报 + 微信文案
    ========================================================================== */
 function buildSpotWechatText(spot, cityName, shareUrl) {
   const plays = (spot.highlights || []).slice(0, 3).map((h, i) => `${i + 1}. ${h}`).join('\n');
@@ -1382,7 +2220,7 @@ function buildSpotWechatText(spot, cityName, shareUrl) {
 
 function buildListWechatText(spots, cityName, shareUrl) {
   const lines = spots.map(
-    (s, i) => `${i + 1}. 【${s.district}】${s.name}（${s.ageLabel} · ${s.priceText}）\n   玩什么：${(s.highlights && s.highlights[0]) || s.summary}`
+    (s, i) => `${i + 1}. 【${s.district}】${s.name}（${s.ageLabel} · ${getShortPrice(s)}）\n   玩什么：${(s.highlights && s.highlights[0]) || s.summary}`
   );
   return [
     `🪁 【${cityName}周末遛娃清单分享】整理了 ${spots.length} 处超适合带娃的好去处，宝爸宝妈直接抄作业！`,
@@ -1391,6 +2229,27 @@ function buildListWechatText(spots, cityName, shareUrl) {
     '',
     `🔗 打开清单看详情与实景照：${shareUrl}`,
   ].join('\n');
+}
+
+function buildWeekendPlanWechatText(satSpots, sunSpots, packingItems, cityName, shareUrl) {
+  const fmt = (list) =>
+    list.length
+      ? list
+          .map((s, i) => {
+            const note = state.planNotes?.[s.id] ? `（📝 ${state.planNotes[s.id]}）` : '';
+            return `  ${i + 1}. ${s.name}【${s.district} · ${getShortPrice(s)}】${note}`;
+          })
+          .join('\n')
+      : '  （留白自由安排）';
+  return [
+    `📅 【${cityName}本周末两天亲子遛娃行程单】`,
+    `🌤️ 周六安排：\n${fmt(satSpots)}`,
+    `🌿 周日安排：\n${fmt(sunSpots)}`,
+    packingItems.length ? `🎒 必带装备提醒：${packingItems.slice(0, 6).join('、')}` : '',
+    `🔗 点击直达一键导入这两天行程：${shareUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 async function openShareSpotModal(spotId) {
@@ -1407,7 +2266,7 @@ async function openShareSpotModal(spotId) {
   presentShareModal({
     title: `📤 分享「${spot.name}」给宝爸宝妈`,
     posterDataUrl: dataUrl,
-    filename: `遛娃推荐-${spot.name.slice(0, 12)}.png`,
+    filename: `遛娃推荐-${getShortName(spot.name).slice(0, 12)}.png`,
     text,
     url: shareUrl,
   });
@@ -1428,9 +2287,9 @@ async function openSharePhotoModal(postId) {
   showToast('正在生成实景打卡海报…');
   const dataUrl = await generatePhotoCardPoster(post, city.name);
   presentShareModal({
-    title: `📸 分享实景打卡「${post.spotName}」`,
+    title: `📸 分享实景打卡「${getShortName(post.spotName)}」`,
     posterDataUrl: dataUrl,
-    filename: `实景打卡-${post.spotName.slice(0, 10)}.png`,
+    filename: `实景打卡-${getShortName(post.spotName).slice(0, 10)}.png`,
     text,
     url: shareUrl,
   });
@@ -1454,6 +2313,39 @@ async function openShareListModal(spots, title = '本周末遛娃精选清单') 
     title: `📤 分享「${title}」给宝爸宝妈`,
     posterDataUrl: dataUrl,
     filename: `${city.name}-周末遛娃清单.png`,
+    text,
+    url: shareUrl,
+  });
+}
+
+async function openShareWeekendPlanModal() {
+  const satSpots = (state.weekendPlan.saturday || []).map(getSpotById).filter(Boolean);
+  const sunSpots = (state.weekendPlan.sunday || []).map(getSpotById).filter(Boolean);
+  if (satSpots.length === 0 && sunSpots.length === 0) {
+    showToast('先安排至少 1 处周六或周日行程，或点「一键智能排周末」哦 📅');
+    return;
+  }
+  const city = getCurrentCity();
+  const packing = getMergedWeekendPackingItems();
+  const shareUrl = buildShareUrl({
+    cityId: city.id,
+    satIds: satSpots.map((s) => s.id),
+    sunIds: sunSpots.map((s) => s.id),
+  });
+  const text = buildWeekendPlanWechatText(satSpots, sunSpots, packing, city.name, shareUrl);
+
+  showToast('正在生成两天行程高清海报…');
+  const dataUrl = await generateWeekendPlanPoster(
+    satSpots,
+    sunSpots,
+    packing,
+    state.planNotes || {},
+    city.name
+  );
+  presentShareModal({
+    title: `📅 分享「${city.name}本周末两天遛娃行程单」`,
+    posterDataUrl: dataUrl,
+    filename: `${city.name}-周末两天遛娃行程单.png`,
     text,
     url: shareUrl,
   });
@@ -1520,7 +2412,8 @@ function runWeekendPicker() {
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button id="pickerViewDetailBtn" class="btn btn-primary btn-sm" type="button">看完整攻略</button>
-        <button id="pickerShareBtn" class="btn btn-mint btn-sm" type="button">📤 分享给另一半/宝妈群</button>
+        <button id="pickerAddSatBtn" class="btn btn-soft btn-sm" type="button">📅 加入周六</button>
+        <button id="pickerShareBtn" class="btn btn-mint btn-sm" type="button">📤 分享给另一半</button>
         <button id="pickerRetryBtn" class="btn btn-outline btn-sm" type="button">🎲 换一个</button>
       </div>
     </div>
@@ -1530,6 +2423,13 @@ function runWeekendPicker() {
     closeModal('pickerModal');
     openSpotDetail(picked.id);
   });
+  document.getElementById('pickerAddSatBtn').addEventListener('click', () => {
+    if (!state.weekendPlan.saturday.includes(picked.id)) {
+      toggleWeekendPlan('saturday', picked.id);
+    } else {
+      showToast('这个地点已经在你的周六行程里啦 📅');
+    }
+  });
   document.getElementById('pickerShareBtn').addEventListener('click', () => {
     closeModal('pickerModal');
     openShareSpotModal(picked.id);
@@ -1538,13 +2438,15 @@ function runWeekendPicker() {
 }
 
 /* ==========================================================================
-   URL 分享参数解析
+   URL 分享参数解析（支持单点、收藏清单、周六+周日完整两天行程导入）
    ========================================================================== */
 function handleIncomingShareParams() {
   const params = new URLSearchParams(window.location.search);
   const cityParam = params.get('city');
   const spotParam = params.get('spot');
   const listParam = params.get('list');
+  const satParam = params.get('sat');
+  const sunParam = params.get('sun');
 
   if (cityParam && getAllCities().some((c) => c.id === cityParam)) {
     state.currentCityId = cityParam;
@@ -1556,6 +2458,25 @@ function handleIncomingShareParams() {
 
   if (spotParam && getSpotById(spotParam)) {
     setTimeout(() => openSpotDetail(spotParam), 180);
+  } else if (satParam || sunParam) {
+    const parseIds = (raw) =>
+      String(raw || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter((id) => Boolean(getSpotById(id)));
+    const satIds = parseIds(satParam);
+    const sunIds = parseIds(sunParam);
+    if (satIds.length > 0 || sunIds.length > 0) {
+      state.weekendPlan.saturday = satIds;
+      state.weekendPlan.sunday = sunIds;
+      [...satIds, ...sunIds].forEach((id) => {
+        if (!state.savedSpotIds.includes(id)) state.savedSpotIds.unshift(id);
+      });
+      saveState(state);
+      updateHeaderCounts();
+      switchView('saved');
+      showToast(`已导入宝爸宝妈分享的周末两天行程（共 ${satIds.length + sunIds.length} 处）📅`);
+    }
   } else if (listParam) {
     const ids = listParam
       .split(',')
@@ -1582,6 +2503,20 @@ function bindEvents() {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
   document.getElementById('brandHomeBtn').addEventListener('click', () => switchView('explore'));
+
+  // 移动端筛选面板折叠展开
+  const mobileToggle = document.getElementById('mobileFilterToggleBtn');
+  const filterPanel = document.getElementById('filterPanel');
+  mobileToggle?.addEventListener('click', () => {
+    const isOpen = filterPanel.classList.toggle('is-open');
+    mobileToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    document.getElementById('mobileFilterArrow').textContent = isOpen ? '收起 ▴' : '展开 ▾';
+  });
+
+  // 定位找离我最近
+  document.getElementById('locateNearMeBtn')?.addEventListener('click', () => {
+    requestUserLocation(true);
+  });
 
   // 搜索框 + 快捷键 / 或 Cmd/Ctrl+K
   const searchInput = document.getElementById('searchInput');
@@ -1619,7 +2554,7 @@ function bindEvents() {
     if (card) applyQuickScenario(card.dataset.scenarioId);
   });
 
-  // 卡片 / 地图 视图切换
+  // 列表 / 地图 视图切换 + 地图缩放与地名标签控制
   document.getElementById('modeCardsBtn').addEventListener('click', () => {
     exploreDisplayMode = 'cards';
     document.getElementById('modeCardsBtn').classList.add('is-active');
@@ -1631,6 +2566,30 @@ function bindEvents() {
     document.getElementById('modeMapBtn').classList.add('is-active');
     document.getElementById('modeCardsBtn').classList.remove('is-active');
     renderExploreResults();
+  });
+  document.getElementById('mapToggleLabelsBtn')?.addEventListener('click', () => {
+    mapShowAllLabels = !mapShowAllLabels;
+    renderCityMap(getFilteredSpots());
+  });
+  document.getElementById('mapZoomInBtn')?.addEventListener('click', () => {
+    mapZoom = Math.min(1.85, Number((mapZoom + 0.25).toFixed(2)));
+    document.getElementById('mapStage').style.transform = `scale(${mapZoom})`;
+  });
+  document.getElementById('mapZoomOutBtn')?.addEventListener('click', () => {
+    mapZoom = Math.max(0.85, Number((mapZoom - 0.25).toFixed(2)));
+    document.getElementById('mapStage').style.transform = `scale(${mapZoom})`;
+  });
+  document.getElementById('mapZoomResetBtn')?.addEventListener('click', () => {
+    mapZoom = 1;
+    document.getElementById('mapStage').style.transform = 'scale(1)';
+  });
+
+  // 窗口尺寸变化时重算地图防撞分布
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (exploreDisplayMode !== 'map') return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => renderCityMap(getFilteredSpots()), 160);
   });
 
   // 多维筛选委托
@@ -1680,7 +2639,57 @@ function bindEvents() {
   document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
   document.getElementById('sortSelect').addEventListener('change', (e) => {
     filters.sort = e.target.value;
+    if (filters.sort === 'distance' && !userCoords) {
+      requestUserLocation(true);
+      return;
+    }
     renderExploreResults();
+  });
+
+  // 实景墙排序
+  document.getElementById('photoSortSelect')?.addEventListener('change', (e) => {
+    activePhotoSort = e.target.value;
+    renderPhotoWall();
+  });
+
+  // 对比托盘按钮
+  document.getElementById('openCompareModalBtn')?.addEventListener('click', openCompareModal);
+  document.getElementById('clearCompareBtn')?.addEventListener('click', () => {
+    state.compareSpotIds = [];
+    saveState(state);
+    renderCompareTray();
+    renderExploreResults();
+    if (activeView === 'saved') renderSavedView();
+    showToast('已清空对比栏');
+  });
+
+  // 遛娃清单：范围切换、智能排周末、清空排班、装备总清单复制与重置
+  document.getElementById('savedScopeCityBtn')?.addEventListener('click', () => {
+    savedScope = 'city';
+    renderSavedView();
+  });
+  document.getElementById('savedScopeAllBtn')?.addEventListener('click', () => {
+    savedScope = 'all';
+    renderSavedView();
+  });
+  document.getElementById('autoPlanWeekendBtn')?.addEventListener('click', autoPlanWeekendForCurrentCity);
+  document.getElementById('clearWeekendPlanBtn')?.addEventListener('click', () => {
+    state.weekendPlan = { saturday: [], sunday: [] };
+    saveState(state);
+    renderSavedView();
+    showToast('已清空周六与周日排班');
+  });
+  document.getElementById('copyWeekendPackingBtn')?.addEventListener('click', () => {
+    const items = getMergedWeekendPackingItems();
+    if (!items.length) return;
+    const text = `🎒 【本周末遛娃必带装备总清单】\n${items.map((x, i) => `${i + 1}. ☐ ${x}`).join('\n')}`;
+    copyText(text, '已复制本周末装备总清单 🎒');
+  });
+  document.getElementById('resetWeekendPackingBtn')?.addEventListener('click', () => {
+    state.weekendPackingChecks = {};
+    saveState(state);
+    renderSavedView();
+    showToast('已重置本周装备总清单勾选状态');
   });
 
   // 全局点击委托
@@ -1698,6 +2707,19 @@ function bindEvents() {
       return;
     }
 
+    const quickSatBtn = e.target.closest('[data-quick-sat]');
+    if (quickSatBtn) {
+      toggleWeekendPlan('saturday', quickSatBtn.dataset.quickSat);
+      renderCityMap(getFilteredSpots());
+      return;
+    }
+
+    const removeCompareChip = e.target.closest('[data-remove-compare]');
+    if (removeCompareChip) {
+      toggleCompareSpot(removeCompareChip.dataset.removeCompare);
+      return;
+    }
+
     const actionEl = e.target.closest('[data-action]');
     if (actionEl) {
       const action = actionEl.dataset.action;
@@ -1705,6 +2727,11 @@ function bindEvents() {
       if (action === 'toggle-save') {
         e.stopPropagation();
         toggleSaveSpot(spotId);
+        return;
+      }
+      if (action === 'toggle-compare') {
+        e.stopPropagation();
+        toggleCompareSpot(spotId);
         return;
       }
       if (action === 'open-detail') {
@@ -1716,6 +2743,22 @@ function bindEvents() {
         openShareSpotModal(spotId);
         return;
       }
+    }
+
+    const moveDayBtn = e.target.closest('[data-move-day]');
+    if (moveDayBtn) {
+      moveWeekendPlanItem(
+        moveDayBtn.dataset.moveDay,
+        moveDayBtn.dataset.spotId,
+        Number(moveDayBtn.dataset.delta)
+      );
+      return;
+    }
+
+    const swapDayBtn = e.target.closest('[data-swap-day]');
+    if (swapDayBtn) {
+      swapWeekendPlanDay(swapDayBtn.dataset.swapDay, swapDayBtn.dataset.spotId);
+      return;
     }
 
     const removeDayBtn = e.target.closest('[data-remove-day]');
@@ -1761,6 +2804,19 @@ function bindEvents() {
       return;
     }
 
+    const delCommentBtn = e.target.closest('[data-del-comment-post]');
+    if (delCommentBtn) {
+      const pid = delCommentBtn.dataset.delCommentPost;
+      const cIdx = Number(delCommentBtn.dataset.delCommentIdx);
+      if (Array.isArray(state.photoComments?.[pid])) {
+        state.photoComments[pid].splice(cIdx, 1);
+        saveState(state);
+        renderPhotoWall();
+        showToast('已删除该条留言');
+      }
+      return;
+    }
+
     const lbPostTrigger = e.target.closest('[data-lightbox-post]');
     if (lbPostTrigger) {
       const post = getPhotoPostById(lbPostTrigger.dataset.lightboxPost);
@@ -1792,6 +2848,29 @@ function bindEvents() {
     }
   });
 
+  // 行程备注输入持久化 & 周末总装备勾选持久化
+  document.addEventListener('change', (e) => {
+    const noteInput = e.target.closest('[data-plan-note-spot]');
+    if (noteInput) {
+      if (!state.planNotes) state.planNotes = {};
+      state.planNotes[noteInput.dataset.planNoteSpot] = noteInput.value.trim();
+      saveState(state);
+      return;
+    }
+
+    const wkCb = e.target.closest('[data-weekend-pack]');
+    if (wkCb) {
+      if (!state.weekendPackingChecks) state.weekendPackingChecks = {};
+      state.weekendPackingChecks[wkCb.dataset.weekendPack] = wkCb.checked;
+      saveState(state);
+      wkCb.closest('.packing-item').classList.toggle('is-checked', wkCb.checked);
+      const merged = getMergedWeekendPackingItems();
+      const done = merged.filter((item) => Boolean(state.weekendPackingChecks[item])).length;
+      const pill = document.getElementById('weekendPackingProgress');
+      if (pill) pill.textContent = `已备 ${done} / ${merged.length}`;
+    }
+  });
+
   // 实景照片墙互助留言提交
   document.addEventListener('submit', (e) => {
     const form = e.target.closest('[data-comment-post]');
@@ -1804,7 +2883,7 @@ function bindEvents() {
     if (!state.photoComments) state.photoComments = {};
     if (!Array.isArray(state.photoComments[postId])) state.photoComments[postId] = [];
     state.photoComments[postId].push({
-      author: '同城宝爸宝妈',
+      author: state.userNickname || '同城宝爸宝妈',
       text,
       createdAt: new Date().toISOString(),
     });
@@ -1820,16 +2899,35 @@ function bindEvents() {
     });
   });
 
-  // 灯箱事件与键盘快捷键
+  // 灯箱事件、触控左右滑动与键盘快捷键
+  const lbEl = document.getElementById('lightbox');
   document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
   document.getElementById('lightboxPrev').addEventListener('click', () => stepLightbox(-1));
   document.getElementById('lightboxNext').addEventListener('click', () => stepLightbox(1));
-  document.getElementById('lightbox').addEventListener('click', (e) => {
+  lbEl.addEventListener('click', (e) => {
     if (e.target.id === 'lightbox') closeLightbox();
   });
+  lbEl.addEventListener(
+    'touchstart',
+    (e) => {
+      lightboxState.touchStartX = e.touches?.[0]?.clientX || 0;
+    },
+    { passive: true }
+  );
+  lbEl.addEventListener(
+    'touchend',
+    (e) => {
+      const endX = e.changedTouches?.[0]?.clientX || 0;
+      const diff = endX - lightboxState.touchStartX;
+      if (Math.abs(diff) > 45) {
+        stepLightbox(diff > 0 ? -1 : 1);
+      }
+    },
+    { passive: true }
+  );
 
   document.addEventListener('keydown', (e) => {
-    const lbOpen = document.getElementById('lightbox').classList.contains('is-open');
+    const lbOpen = lbEl.classList.contains('is-open');
     if (e.key === 'Escape') {
       closeLightbox();
       document.querySelectorAll('.modal-backdrop.is-open').forEach((m) => closeModal(m.id));
@@ -1898,8 +2996,37 @@ function bindEvents() {
     selectCity(newCity.id);
   });
 
-  // 补充新地点
+  // 补充新地点（含可选封面图上传与配套多选）
   document.getElementById('openAddSpotBtn').addEventListener('click', openAddSpotModal);
+  const spotCoverDrop = document.getElementById('spotCoverDropzone');
+  const spotCoverInput = document.getElementById('spotCoverInput');
+  spotCoverDrop?.addEventListener('click', () => spotCoverInput.click());
+  spotCoverDrop?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      spotCoverInput.click();
+    }
+  });
+  spotCoverInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      pendingCustomSpotCover = await compressImageFile(file, 960, 0.8);
+      document.getElementById('spotCoverPreviewImg').src = pendingCustomSpotCover;
+      document.getElementById('spotCoverPreviewWrap').hidden = false;
+      document.getElementById('spotCoverLabel').textContent = '✓ 已选择实景封面图（点击可更换）';
+    } catch {
+      showToast('封面图处理失败，请换一张照片试试');
+    } finally {
+      spotCoverInput.value = '';
+    }
+  });
+  document.getElementById('clearSpotCoverBtn')?.addEventListener('click', () => {
+    pendingCustomSpotCover = '';
+    document.getElementById('spotCoverPreviewWrap').hidden = true;
+    document.getElementById('spotCoverLabel').textContent = '📷 点击上传一张现场封面图（可选）';
+  });
+
   document.getElementById('addSpotForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const city = getCurrentCity();
@@ -1912,28 +3039,52 @@ function bindEvents() {
       .value.split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
-    const tips = document.getElementById('spotTipsInput').value.trim() || '建议周末早点出发，备齐水和换洗衣物。';
+    const transportInput = document.getElementById('spotTransportInput')?.value.trim();
+    const tips =
+      document.getElementById('spotTipsInput').value.trim() ||
+      '建议周末早点出发，备齐水和换洗衣物。';
     const checkedAges = Array.from(
       document.querySelectorAll('#addSpotAgeChecks input[type="checkbox"]:checked')
     ).map((el) => el.value);
     const ageGroups = checkedAges.length ? checkedAges : ['1-3', '3-6'];
 
+    const checkedAmenities = Array.from(
+      document.querySelectorAll('#addSpotAmenityChecks input[type="checkbox"]:checked')
+    ).map((el) => el.value);
+
     const isFree = /免费|0元/.test(priceText);
-    const isIndoor = category === 'indoor' || category === 'science';
-    const amenities = [];
-    if (isFree) amenities.push('free');
-    if (isIndoor) amenities.push('indoor');
-    amenities.push('stroller');
+    const isIndoor =
+      checkedAmenities.includes('indoor') || category === 'indoor' || category === 'science';
+    const amenities = Array.from(
+      new Set([...checkedAmenities, ...(isFree ? ['free'] : []), ...(isIndoor ? ['indoor'] : [])])
+    );
+
+    // 尽量靠近当前城市已收录点位重心生成默认地图坐标，方便在地图上合理呈现
+    const existingWithCoords = getCitySpots(city.id).filter(
+      (s) => Array.isArray(s.coords) && s.coords.length === 2
+    );
+    let coords = [22.56, 114.05];
+    if (existingWithCoords.length > 0) {
+      const avgLat =
+        existingWithCoords.reduce((sum, s) => sum + s.coords[0], 0) / existingWithCoords.length;
+      const avgLng =
+        existingWithCoords.reduce((sum, s) => sum + s.coords[1], 0) / existingWithCoords.length;
+      coords = [
+        Number((avgLat + (Math.random() - 0.5) * 0.04).toFixed(3)),
+        Number((avgLng + (Math.random() - 0.5) * 0.04).toFixed(3)),
+      ];
+    }
 
     const newSpot = {
       id: `custom-spot-${Date.now()}`,
       cityId: city.id,
       name,
       district,
+      coords,
       category,
       environment: isIndoor ? 'indoor' : 'outdoor',
       summary: highlights[0] || `${city.name}${district}宝爸宝妈推荐的周末亲子好去处。`,
-      cover: CATEGORY_COVER_FALLBACK[category] || 'assets/sz_bay_park.jpg',
+      cover: pendingCustomSpotCover || CATEGORY_COVER_FALLBACK[category] || 'assets/sz_bay_park.jpg',
       ageGroups,
       ageLabel: `${ageGroups[0]} ~ ${ageGroups[ageGroups.length - 1]} 推荐`,
       ageNote: '由宝爸宝妈实测共创补充',
@@ -1942,11 +3093,15 @@ function bindEvents() {
       duration: '2 - 4 小时',
       openTime: '以现场开放时间为准',
       highlights: highlights.length ? highlights : ['周末亲子放风好去处'],
-      transport: `导航搜索「${city.name}${name}」前往`,
+      transport: transportInput || `导航搜索「${city.name}${name}」前往`,
       amenities,
       facilityDetail: {
-        nursing: '建议出发前查看周边商场或园区指引',
-        stroller: '★★★★☆ 亲子友好',
+        nursing: amenities.includes('nursing')
+          ? '★★★★☆ 配套母婴室或亲子休息间'
+          : '建议出发前查看周边商场或园区指引',
+        stroller: amenities.includes('stroller')
+          ? '★★★★★ 推车平顺无障碍'
+          : '★★★★☆ 亲子友好',
         dining: '周边有餐饮配套或可自带野餐零食',
       },
       tips,
@@ -1957,7 +3112,9 @@ function bindEvents() {
 
     state.customSpots.unshift(newSpot);
     saveState(state);
+    pendingCustomSpotCover = '';
     closeModal('addSpotModal');
+    renderScenarioCards();
     renderFilterControls();
     renderExploreResults();
     showToast(`已成功补充「${name}」到${city.name}遛娃地图 🎉`);
@@ -2003,12 +3160,16 @@ function bindEvents() {
     const spot = getSpotById(spotId);
     if (!spot) return;
 
+    const author = document.getElementById('photoAuthorInput').value.trim() || '热心宝妈';
+    state.userNickname = author;
+    saveState(state);
+
     const post = {
       id: `user-photo-${Date.now()}`,
       cityId: spot.cityId,
       spotId: spot.id,
       spotName: spot.name,
-      author: document.getElementById('photoAuthorInput').value.trim() || '热心宝妈',
+      author,
       kidAge: document.getElementById('photoKidAgeInput').value.trim() || '3岁',
       visitTime: document.getElementById('photoVisitTimeInput').value.trim() || '近期实拍',
       crowd: document.getElementById('photoCrowdSelect').value,
@@ -2037,21 +3198,49 @@ function bindEvents() {
     openShareListModal(filtered, `${city.name}周末遛娃精选推荐`);
   });
 
-  document.getElementById('generateSavedPosterBtn').addEventListener('click', () => {
-    const saved = state.savedSpotIds.map(getSpotById).filter(Boolean);
-    const city = getCurrentCity();
-    openShareListModal(saved, `我的${city.name}周末遛娃清单`);
-  });
+  document.getElementById('generateWeekendPosterBtn')?.addEventListener('click', openShareWeekendPlanModal);
 
-  document.getElementById('copySavedWechatBtn').addEventListener('click', () => {
-    const saved = state.savedSpotIds.map(getSpotById).filter(Boolean);
-    if (!saved.length) {
-      showToast('先收藏至少 1 个地点再复制分享哦');
+  document.getElementById('shareWeekendLinkBtn')?.addEventListener('click', () => {
+    const satSpots = (state.weekendPlan.saturday || []).map(getSpotById).filter(Boolean);
+    const sunSpots = (state.weekendPlan.sunday || []).map(getSpotById).filter(Boolean);
+    if (!satSpots.length && !sunSpots.length) {
+      showToast('先安排至少 1 处周六或周日行程再分享哦 📅');
       return;
     }
     const city = getCurrentCity();
-    const url = buildShareUrl({ cityId: city.id, spotIds: saved.map((s) => s.id) });
-    copyText(buildListWechatText(saved, city.name, url));
+    const packing = getMergedWeekendPackingItems();
+    const url = buildShareUrl({
+      cityId: city.id,
+      satIds: satSpots.map((s) => s.id),
+      sunIds: sunSpots.map((s) => s.id),
+    });
+    copyText(
+      buildWeekendPlanWechatText(satSpots, sunSpots, packing, city.name, url),
+      '已复制两天行程与直达导入链接，发到家庭群吧 📅'
+    );
+  });
+
+  document.getElementById('generateSavedPosterBtn').addEventListener('click', () => {
+    const city = getCurrentCity();
+    const allSaved = state.savedSpotIds.map(getSpotById).filter(Boolean);
+    const target =
+      savedScope === 'city' ? allSaved.filter((s) => s.cityId === city.id) : allSaved;
+    const title = savedScope === 'city' ? `我的${city.name}周末遛娃清单` : '我的多城周末遛娃精选清单';
+    openShareListModal(target.length ? target : allSaved, title);
+  });
+
+  document.getElementById('copySavedWechatBtn').addEventListener('click', () => {
+    const city = getCurrentCity();
+    const allSaved = state.savedSpotIds.map(getSpotById).filter(Boolean);
+    const target =
+      savedScope === 'city' ? allSaved.filter((s) => s.cityId === city.id) : allSaved;
+    const list = target.length ? target : allSaved;
+    if (!list.length) {
+      showToast('先收藏至少 1 个地点再复制分享哦');
+      return;
+    }
+    const url = buildShareUrl({ cityId: city.id, spotIds: list.map((s) => s.id) });
+    copyText(buildListWechatText(list, city.name, url));
   });
 
   document.getElementById('copyShareTextBtn').addEventListener('click', () => {
@@ -2085,7 +3274,7 @@ function bindEvents() {
     a.download = `周末去哪里遛娃-备份-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('已导出你的遛娃收藏、足迹与自定义地点备份 💾');
+    showToast('已导出你的遛娃收藏、行程、足迹与自定义地点备份 💾');
   });
 
   const importFile = document.getElementById('importBackupFile');
@@ -2098,10 +3287,12 @@ function bindEvents() {
       state = parseBackupJson(text);
       saveState(state);
       updateHeaderCounts();
+      renderScenarioCards();
       renderFilterControls();
       renderExploreResults();
+      renderCompareTray();
       renderSavedView();
-      showToast('备份导入成功！你的收藏与足迹已恢复 🎉');
+      showToast('备份导入成功！你的收藏、行程与足迹已恢复 🎉');
     } catch {
       showToast('备份文件无法解析，请确认是本应用导出的 JSON 文件');
     } finally {
@@ -2125,6 +3316,7 @@ async function init() {
   renderScenarioCards();
   renderFilterControls();
   renderExploreResults();
+  renderCompareTray();
 }
 
 init();

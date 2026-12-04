@@ -4,11 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0284c7" />
-  <title>周末去哪里遛娃 · 城市亲子出游图鉴（深圳首发 · 多城可扩展）</title>
+  <title>周末去哪里遛娃 · 城市亲子出游图鉴（8 城 72 处精选 · 多城可扩展）</title>
   <meta
     name="description"
-    content="周末去哪里遛娃：以深圳为首发城市并覆盖广州、上海、杭州、北京、成都且支持持续扩展的亮色亲子出游图鉴。按娃的年龄、天气场景、片区地图与母婴设施精准筛选，支持行前装备清单、保存规划周末行程、生成分享海报发给宝爸宝妈，以及发布现场实景照片。"
+    content="周末去哪里遛娃：以深圳为深度首发城市，覆盖广州、上海、杭州、北京、成都、南京、苏州 8 城 72 处精选并支持持续扩展的亮色亲子出游图鉴。按娃的年龄、天气场景、交互地图、附近距离与母婴设施精准筛选，支持多地对比、周末行程智能排班、行前装备总清单、高清分享海报与现场实景照片墙。"
   />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="周末去哪里遛娃 · 8 城 72 处亲子出游图鉴" />
+  <meta
+    property="og:description"
+    content="3 秒锁定周末带娃好去处：按年龄、天气、地图与母婴设施筛选，一键对比、规划周六周日行程并生成高清分享海报。"
+  />
+  <link rel="manifest" href="manifest.json" />
   <link
     rel="icon"
     type="image/svg+xml"
@@ -29,7 +36,7 @@
       <div class="brand-group">
         <button id="brandHomeBtn" class="brand-logo" type="button" aria-label="返回首页">
           <span class="brand-mark" aria-hidden="true">🪁</span>
-          <span>周末去哪里遛娃</span>
+          <span class="brand-name-text">周末去哪里遛娃</span>
         </button>
         <button id="citySwitcherBtn" class="city-trigger" type="button" title="切换或新增城市">
           <span>📍</span>
@@ -52,10 +59,10 @@
 
       <div class="header-actions">
         <button id="openUploadPhotoBtn" class="btn btn-mint btn-sm" type="button">
-          📷 发实景照
+          <span>📷</span><span class="btn-label-full"> 发实景照</span><span class="btn-label-short"> 晒图</span>
         </button>
-        <button id="openAddSpotBtn" class="btn btn-outline btn-sm btn-hide-mobile" type="button">
-          ➕ 补充地点
+        <button id="openAddSpotBtn" class="btn btn-outline btn-sm" type="button">
+          <span>➕</span><span class="btn-label-full"> 补充地点</span><span class="btn-label-short"> 补充</span>
         </button>
       </div>
     </div>
@@ -68,7 +75,7 @@
         <div class="hero-copy">
           <h1 id="heroTitle" class="hero-title">深圳周末去哪里遛娃？</h1>
           <p id="heroSubtitle" class="hero-subtitle">
-            按娃的年龄、天气冷暖、片区地图和母婴设施 3 秒锁定好去处——清楚知道去哪玩、玩什么、几岁最合适，还能保存发给同城宝爸宝妈。
+            按娃的年龄、天气冷暖、片区地图和母婴设施 3 秒锁定好去处——清楚知道去哪玩、玩什么、几岁最合适，还能对比规划并分享给宝爸宝妈。
           </p>
 
           <div class="search-bar-wrap" role="search">
@@ -77,49 +84,39 @@
               id="searchInput"
               class="search-input"
               type="search"
-              placeholder="按 / 快捷搜索地点、片区或玩法：挖沙 / 免费 / 室内空调 / 地铁 / 恐龙..."
+              placeholder="搜索地点、片区、挖沙、免费、室内空调、恐龙..."
               autocomplete="off"
             />
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
             <button id="clearSearchBtn" class="search-clear" type="button" aria-label="清空搜索">✕</button>
           </div>
 
           <div class="hot-keywords" aria-label="热门关键词">
             <span class="hot-label">热搜：</span>
             <button class="hot-chip" data-keyword="挖沙" type="button">🏖️ 挖沙看海</button>
-            <button class="hot-chip" data-keyword="空调" type="button">❄️ 室内吹空调</button>
+            <button class="hot-chip" data-keyword="空调" type="button">❄️ 室内空调</button>
             <button class="hot-chip" data-keyword="推车" type="button">👶 推车友好</button>
             <button class="hot-chip" data-keyword="动物" type="button">🦙 喂小动物</button>
             <button class="hot-chip" data-keyword="免费" type="button">🎟️ 免费放电</button>
-            <button class="hot-chip" data-keyword="科技馆" type="button">🔭 科普研学</button>
           </div>
 
           <div class="hero-quick-actions">
             <button id="openPickerBtn" class="btn btn-primary" type="button">
               🎲 纠结去哪？帮我挑一个
             </button>
-            <button id="heroShareListBtn" class="btn btn-soft" type="button">
-              📤 分享当前推荐给宝爸宝妈
+            <button id="locateNearMeBtn" class="btn btn-soft" type="button">
+              📍 找离我最近的
+            </button>
+            <button id="heroShareListBtn" class="btn btn-outline" type="button">
+              📤 分享当前推荐
             </button>
             <button id="heroSwitchCityBtn" class="btn btn-outline" type="button">
-              🏙️ 切换 / 扩展更多城市
+              🏙️ 8 城切换 / 扩展
             </button>
           </div>
         </div>
 
-        <div id="heroVisualStack" class="hero-visual-stack" aria-label="本城精选实景预览">
-          <div class="hero-photo-tile is-tall">
-            <img src="assets/sz_bay_park.jpg" alt="深圳湾公园海滨亲子骑行草坪" />
-            <span class="hero-photo-cap">🌊 深圳湾公园 · 全龄免费</span>
-          </div>
-          <div class="hero-photo-tile">
-            <img src="assets/sz_science_museum.jpg" alt="深圳科技馆互动展厅" />
-            <span class="hero-photo-cap">🔭 光明科技馆</span>
-          </div>
-          <div class="hero-photo-tile">
-            <img src="assets/sz_beach_sand.jpg" alt="大鹏白沙滩亲子挖沙" />
-            <span class="hero-photo-cap">🏖️ 桔钓沙挖沙</span>
-          </div>
-        </div>
+        <div id="heroVisualStack" class="hero-visual-stack" aria-label="本城精选实景预览"></div>
       </div>
 
       <!-- 6 大周末高频场景一键速配 -->
@@ -127,23 +124,33 @@
         <div id="scenarioGrid" class="scenario-grid"></div>
       </div>
 
-      <!-- 多维筛选器 -->
-      <div class="filter-panel" aria-label="筛选条件">
-        <div class="filter-row">
-          <div class="filter-row-label">多大的娃</div>
-          <div id="ageFilterList" class="chip-list"></div>
-        </div>
-        <div class="filter-row">
-          <div class="filter-row-label">玩什么</div>
-          <div id="categoryFilterList" class="chip-list"></div>
-        </div>
-        <div class="filter-row">
-          <div class="filter-row-label">所在片区</div>
-          <div id="districtFilterList" class="chip-list"></div>
-        </div>
-        <div class="filter-row">
-          <div class="filter-row-label">宝妈刚需</div>
-          <div id="amenityFilterList" class="chip-list"></div>
+      <!-- 多维筛选器（移动端支持一键折叠，减少首屏高度占用） -->
+      <div id="filterPanel" class="filter-panel" aria-label="筛选条件">
+        <button id="mobileFilterToggleBtn" class="mobile-filter-toggle" type="button" aria-expanded="false">
+          <span class="mobile-filter-toggle-left">
+            <span>🎛️ 多维精准筛选</span>
+            <span id="mobileFilterBadge" class="mobile-filter-badge" hidden>0</span>
+          </span>
+          <span id="mobileFilterArrow" class="mobile-filter-arrow">展开 ▾</span>
+        </button>
+
+        <div class="filter-panel-body">
+          <div class="filter-row">
+            <div class="filter-row-label">多大的娃</div>
+            <div id="ageFilterList" class="chip-list"></div>
+          </div>
+          <div class="filter-row">
+            <div class="filter-row-label">玩什么</div>
+            <div id="categoryFilterList" class="chip-list"></div>
+          </div>
+          <div class="filter-row">
+            <div class="filter-row-label">所在片区</div>
+            <div id="districtFilterList" class="chip-list"></div>
+          </div>
+          <div class="filter-row">
+            <div class="filter-row-label">宝妈刚需</div>
+            <div id="amenityFilterList" class="chip-list"></div>
+          </div>
         </div>
       </div>
 
@@ -155,12 +162,13 @@
         <div id="resultsSummary" class="results-summary"></div>
         <div class="toolbar-right">
           <div class="view-mode-switch" role="group" aria-label="展示模式切换">
-            <button id="modeCardsBtn" class="mode-btn is-active" type="button">📋 卡片列表</button>
-            <button id="modeMapBtn" class="mode-btn" type="button">🗺️ 城市地图</button>
+            <button id="modeCardsBtn" class="mode-btn is-active" type="button">📋 列表</button>
+            <button id="modeMapBtn" class="mode-btn" type="button">🗺️ 地图</button>
           </div>
           <button id="resetFiltersBtn" class="btn btn-ghost btn-sm" type="button">↺ 重置</button>
           <select id="sortSelect" class="sort-select" aria-label="排序方式">
             <option value="rating">好评优先</option>
+            <option value="distance">离我最近</option>
             <option value="free">免费优先</option>
             <option value="photos">实景照最多</option>
             <option value="newest">最新收录</option>
@@ -168,23 +176,37 @@
         </div>
       </div>
 
-      <!-- 交互式城市地图视图 -->
+      <!-- 交互式城市地图视图 v3 -->
       <div id="cityMapPanel" class="city-map-panel" aria-label="城市遛娃地图分布">
         <div class="map-canvas-wrap">
           <svg class="map-topo-svg" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0,360 Q180,310 360,365 T800,340 L800,500 L0,500 Z" fill="rgba(14,165,233,0.12)" />
-            <path d="M0,415 Q240,380 490,425 T800,400 L800,500 L0,500 Z" fill="rgba(2,132,199,0.10)" />
-            <circle cx="140" cy="120" r="110" fill="rgba(16,185,129,0.08)" />
-            <circle cx="660" cy="140" r="130" fill="rgba(14,165,233,0.08)" />
-            <path d="M80,240 Q320,170 560,220 T760,180" fill="none" stroke="rgba(2,132,199,0.18)" stroke-width="2" stroke-dasharray="6 6" />
+            <path d="M0,365 Q180,315 360,370 T800,342 L800,500 L0,500 Z" fill="rgba(14,165,233,0.10)" />
+            <path d="M0,420 Q240,385 490,428 T800,404 L800,500 L0,500 Z" fill="rgba(2,132,199,0.08)" />
+            <circle cx="140" cy="120" r="110" fill="rgba(16,185,129,0.07)" />
+            <circle cx="660" cy="140" r="130" fill="rgba(14,165,233,0.07)" />
+            <path d="M70,248 Q320,175 560,224 T760,185" fill="none" stroke="rgba(2,132,199,0.14)" stroke-width="2" stroke-dasharray="6 6" />
           </svg>
+
           <div class="map-legend">
-            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-mint);"></span>免费遛娃</span>
-            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-indigo);"></span>室内空调</span>
-            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-blue);"></span>其他玩法</span>
-            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-coral);"></span>当前选中</span>
+            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-mint);"></span>免费</span>
+            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-indigo);"></span>室内</span>
+            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-blue);"></span>其他</span>
+            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-coral);"></span>选中</span>
           </div>
-          <div id="mapPinsLayer" class="map-pins-layer"></div>
+
+          <div class="map-controls" role="group" aria-label="地图控制">
+            <button id="mapToggleLabelsBtn" class="map-ctrl-btn" type="button" title="显示或收起全部地名标签">🏷️ 地名</button>
+            <button id="mapZoomInBtn" class="map-ctrl-btn is-icon" type="button" aria-label="放大地图" title="放大">＋</button>
+            <button id="mapZoomOutBtn" class="map-ctrl-btn is-icon" type="button" aria-label="缩小地图" title="缩小">－</button>
+            <button id="mapZoomResetBtn" class="map-ctrl-btn is-icon" type="button" aria-label="重置视图" title="重置视图">⟲</button>
+          </div>
+
+          <div class="map-compass" aria-hidden="true">N ↑</div>
+
+          <div id="mapStage" class="map-stage">
+            <div id="mapDistrictsLayer" class="map-districts-layer" aria-hidden="true"></div>
+            <div id="mapPinsLayer" class="map-pins-layer"></div>
+          </div>
         </div>
         <aside id="mapSidebar" class="map-sidebar"></aside>
       </div>
@@ -207,7 +229,13 @@
 
       <div class="photo-filter-bar">
         <div id="photoSpotFilterChips" class="chip-list"></div>
-        <div id="photoCountText" class="results-summary"></div>
+        <div class="photo-filter-right">
+          <select id="photoSortSelect" class="sort-select" aria-label="实景墙排序">
+            <option value="latest">最新实拍</option>
+            <option value="likes">最多有用</option>
+          </select>
+          <div id="photoCountText" class="results-summary"></div>
+        </div>
       </div>
 
       <div id="photoWallGrid" class="photo-grid"></div>
@@ -217,15 +245,21 @@
     <section id="view-saved" class="view-panel" aria-label="我的遛娃清单与分享">
       <div class="section-banner">
         <div>
-          <h2>❤️ 我的周末遛娃清单 & 分享给宝爸宝妈</h2>
-          <p>把心仪的遛娃地安排进周六/周日行程，点亮带娃去过的足迹，一键生成高清海报或微信群直达链接约上爸妈团一起出发！</p>
+          <h2>❤️ 我的周末遛娃清单 & 两天行程单</h2>
+          <p>把心仪的遛娃地排进周六/周日，自动合并本周末必带装备清单，一键生成两天行程海报或直达链接约上爸妈团一起出发！</p>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button id="generateSavedPosterBtn" class="btn btn-primary" type="button">
-            🖼️ 生成清单分享海报
+        <div class="banner-actions">
+          <button id="generateWeekendPosterBtn" class="btn btn-primary" type="button">
+            🖼️ 生成周末行程海报
           </button>
-          <button id="copySavedWechatBtn" class="btn btn-soft" type="button">
-            📋 复制微信群安利文案
+          <button id="shareWeekendLinkBtn" class="btn btn-mint" type="button">
+            🔗 分享两天行程链接
+          </button>
+          <button id="generateSavedPosterBtn" class="btn btn-soft" type="button">
+            📑 生成收藏清单海报
+          </button>
+          <button id="copySavedWechatBtn" class="btn btn-outline" type="button">
+            📋 复制微信安利文案
           </button>
         </div>
       </div>
@@ -237,7 +271,7 @@
             🏆 <span id="progressCityName">深圳</span>亲子探索足迹：<span id="visitedCountText" style="color:var(--brand-mint);">0 / 24</span>
           </div>
           <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">
-            在任意地点攻略页点「✅ 带娃去过啦」，记录你们的周末成长地图
+            在任意地点攻略页点「✅ 带娃去过啦」，记录你们的城市成长地图
           </div>
           <div class="progress-track">
             <div id="progressBarFill" class="progress-fill" style="width:0%;"></div>
@@ -250,12 +284,24 @@
         </div>
       </div>
 
+      <!-- 周末行程工具条 -->
+      <div class="planner-toolbar">
+        <div>
+          <h3 class="planner-toolbar-title">📅 周末两天遛娃排班表</h3>
+          <div id="weekendPlanSummary" class="planner-toolbar-sub">支持调整顺序、添加出发备注与一键高德导航</div>
+        </div>
+        <div class="planner-toolbar-actions">
+          <button id="autoPlanWeekendBtn" class="btn btn-soft btn-sm" type="button">✨ 一键智能排周末</button>
+          <button id="clearWeekendPlanBtn" class="btn btn-ghost btn-sm" type="button">清空排班</button>
+        </div>
+      </div>
+
       <div class="planner-grid">
         <div class="planner-day-card">
           <div class="planner-day-head">
             <h3 class="planner-day-title">
               <span class="day-pill is-sat">周六安排</span>
-              <span>Saturday 遛娃行程</span>
+              <span>Saturday 出发</span>
             </h3>
             <span id="satCount" class="results-summary">0 处</span>
           </div>
@@ -265,7 +311,7 @@
           <div class="planner-day-head">
             <h3 class="planner-day-title">
               <span class="day-pill is-sun">周日安排</span>
-              <span>Sunday 遛娃行程</span>
+              <span>Sunday 轻松遛</span>
             </h3>
             <span id="sunCount" class="results-summary">0 处</span>
           </div>
@@ -273,14 +319,52 @@
         </div>
       </div>
 
-      <h3 class="saved-section-title">已收藏的宝藏去处（<span id="savedCardsCount">0</span>）</h3>
+      <!-- 本周行程自动合并行前装备总清单 -->
+      <div id="weekendPackingCard" class="weekend-packing-card" hidden>
+        <div class="weekend-packing-head">
+          <div>
+            <h3 class="weekend-packing-title">
+              🎒 本周行程自动合并装备总清单
+              <span id="weekendPackingProgress" class="packing-progress-pill">已备 0 / 0</span>
+            </h3>
+            <p class="weekend-packing-sub">已根据周六与周日安排的玩法品类自动去重拼装，出门前逐项勾选不漏带</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="copyWeekendPackingBtn" class="btn btn-soft btn-sm" type="button">📋 复制清单</button>
+            <button id="resetWeekendPackingBtn" class="btn btn-ghost btn-sm" type="button">↺ 重置勾选</button>
+          </div>
+        </div>
+        <div id="weekendPackingList" class="packing-list"></div>
+      </div>
+
+      <div class="saved-section-head">
+        <h3 class="saved-section-title" style="margin:0;">
+          已收藏的宝藏去处（<span id="savedCardsCount">0</span>）
+        </h3>
+        <div class="view-mode-switch" role="group" aria-label="收藏显示范围">
+          <button id="savedScopeCityBtn" class="mode-btn is-active" type="button">当前城市</button>
+          <button id="savedScopeAllBtn" class="mode-btn" type="button">全部城市</button>
+        </div>
+      </div>
       <div id="savedSpotsGrid" class="spots-grid"></div>
     </section>
   </main>
 
   <footer class="site-footer">
-    周末去哪里遛娃 v2.0 · 深圳首发 + 6 城 51 处精选且支持无限扩展新城市 · 收藏、装备清单与实景照片均在本地浏览器安全持久保存
+    周末去哪里遛娃 v3.0 · 深圳首发 + 8 城 72 处精选且支持无限扩展新城市 · 收藏、行程、装备清单与实景照片均在本地浏览器安全持久保存
   </footer>
+
+  <!-- ==================== 悬浮多地对比托盘 ==================== -->
+  <div id="compareTray" class="compare-tray" aria-label="地点对比托盘" hidden>
+    <div class="compare-tray-inner">
+      <div class="compare-tray-label">⚖️ 对比栏 (<span id="compareCountText">0</span>/3)</div>
+      <div id="compareTrayChips" class="compare-tray-chips"></div>
+      <div class="compare-tray-actions">
+        <button id="openCompareModalBtn" class="btn btn-primary btn-sm" type="button">开始对比</button>
+        <button id="clearCompareBtn" class="btn btn-ghost btn-sm" type="button">清空</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== 弹窗：地点详情 ==================== -->
   <div id="spotDetailModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
@@ -290,6 +374,17 @@
         <button class="modal-close" data-close-modal="spotDetailModal" type="button" aria-label="关闭">✕</button>
       </div>
       <div id="spotDetailBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：2-3 处地点横向对比 ==================== -->
+  <div id="compareModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="compareModalTitle">
+    <div class="modal-dialog is-wide">
+      <div class="modal-header">
+        <h2 id="compareModalTitle" class="modal-title">⚖️ 遛娃地点横向对比 · 帮全家人做决定</h2>
+        <button class="modal-close" data-close-modal="compareModal" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div id="compareModalBody" class="modal-body"></div>
     </div>
   </div>
 
@@ -378,7 +473,7 @@
       </div>
       <div class="modal-body">
         <p style="margin:0 0 14px; font-size:0.88rem; color:var(--text-secondary);">
-          以<strong>深圳（24 处）</strong>为深度首发城市，同时已上线广州、上海、杭州、北京、成都精选点位，并支持随时新增任意新城市。
+          以<strong>深圳（24 处）</strong>为深度首发城市，已上线广州、上海、杭州、北京、成都、南京、苏州共 <strong>8 城 72 处</strong> 精选点位，并支持随时新增任意新城市。
         </p>
         <div id="cityGrid" class="city-grid"></div>
 
@@ -387,7 +482,7 @@
           <div class="form-grid">
             <div class="form-group" style="margin-bottom:8px;">
               <label class="form-label" for="newCityNameInput">城市名称</label>
-              <input id="newCityNameInput" class="form-control" type="text" placeholder="例如：东莞 / 珠海 / 苏州" required />
+              <input id="newCityNameInput" class="form-control" type="text" placeholder="例如：东莞 / 珠海 / 武汉" required />
             </div>
             <div class="form-group" style="margin-bottom:8px;">
               <label class="form-label" for="newCityDistrictsInput">主要片区（逗号分隔）</label>
@@ -450,6 +545,29 @@
           </div>
 
           <div class="form-group">
+            <label class="form-label">宝妈配套标签（可多选）</label>
+            <div id="addSpotAmenityChecks" class="chip-list">
+              <label class="filter-chip"><input type="checkbox" value="indoor" /> ❄️ 室内/雨天友好</label>
+              <label class="filter-chip"><input type="checkbox" value="stroller" checked /> 👶 推车无障碍</label>
+              <label class="filter-chip"><input type="checkbox" value="nursing" /> 🍼 有母婴室</label>
+              <label class="filter-chip"><input type="checkbox" value="metro" /> 🚇 地铁直达</label>
+              <label class="filter-chip"><input type="checkbox" value="parking" /> 🅿️ 好停车</label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">封面实景图（可选，不传则自动配同品类高清图）</label>
+            <div id="spotCoverDropzone" class="upload-dropzone is-mini" tabindex="0" role="button">
+              <span id="spotCoverLabel" style="font-weight:700; color:var(--brand-blue-hover); font-size:0.86rem;">📷 点击上传一张现场封面图（可选）</span>
+              <input id="spotCoverInput" type="file" accept="image/*" hidden />
+            </div>
+            <div id="spotCoverPreviewWrap" class="spot-cover-preview-wrap" hidden>
+              <img id="spotCoverPreviewImg" alt="自定义封面预览" />
+              <button id="clearSpotCoverBtn" class="upload-thumb-remove" type="button" aria-label="移除封面">✕</button>
+            </div>
+          </div>
+
+          <div class="form-group">
             <label class="form-label" for="spotHighlightsInput">去那里玩什么？（每行一条亮点）</label>
             <textarea
               id="spotHighlightsInput"
@@ -459,9 +577,15 @@
             ></textarea>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" for="spotTipsInput">交通与避坑贴士</label>
-            <input id="spotTipsInput" class="form-control" type="text" placeholder="例如：地铁5号线前湾站，记得带遮阳篷和驱蚊水" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="spotTransportInput">交通 / 停车指引（选填）</label>
+              <input id="spotTransportInput" class="form-control" type="text" placeholder="例如：地铁5号线前湾站，自驾好停" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="spotTipsInput">避坑与装备贴士（选填）</label>
+              <input id="spotTipsInput" class="form-control" type="text" placeholder="例如：记得带遮阳篷和驱蚊水" />
+            </div>
           </div>
 
           <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -532,7 +656,7 @@
     </div>
   </div>
 
-  <!-- 多图灯箱 -->
+  <!-- 多图灯箱（支持触控左右滑与键盘 ← / →） -->
   <div id="lightbox" class="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="实景大图预览">
     <button id="lightboxClose" class="lightbox-close" type="button" aria-label="关闭大图">✕</button>
     <button id="lightboxPrev" class="lightbox-nav lightbox-prev" type="button" aria-label="上一张">‹</button>

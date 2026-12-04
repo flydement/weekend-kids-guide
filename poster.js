@@ -1,7 +1,14 @@
 /**
- * 高清亮色「周末遛娃分享卡」Canvas 生成器（v2.0）
+ * 高清亮色「周末遛娃分享卡」Canvas 生成器（v3.0）
  * 配色严格采用纯净海洋蓝 + 清新薄荷绿 + 纯白 + 珊瑚粉（严格零淡黄/暖黄底色）
+ * 支持 4 种高清海报：
+ * 1. 单个地点安利卡 (generateSpotPoster)
+ * 2. 拍立得实景打卡卡 (generatePhotoCardPoster)
+ * 3. 多地点收藏/推荐清单卡 (generateListPoster)
+ * 4. 周六+周日两天亲子行程与行前装备总卡 (generateWeekendPlanPoster)
  */
+
+const FONT_STACK = '"PingFang SC", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif';
 
 function loadImage(src) {
   return new Promise((resolve) => {
@@ -57,6 +64,10 @@ function wrapText(ctx, text, maxWidth, maxLines = 3) {
   return lines;
 }
 
+function fitSingleLine(ctx, text, maxWidth) {
+  return wrapText(ctx, text, maxWidth, 1)[0] || '';
+}
+
 function drawCoverImage(ctx, img, x, y, w, h, radius) {
   ctx.save();
   drawRoundedRect(ctx, x, y, w, h, radius);
@@ -76,8 +87,14 @@ function drawCoverImage(ctx, img, x, y, w, h, radius) {
   ctx.restore();
 }
 
+function getShortPrice(spot) {
+  if (spot.priceShort) return spot.priceShort;
+  const raw = String(spot.priceText || '免费').split('（')[0].trim();
+  return raw.length > 10 ? `${raw.slice(0, 9)}…` : raw;
+}
+
 /**
- * 生成单个遛娃地点的安利卡片（900 × 1260 高清 PNG）
+ * 1. 生成单个遛娃地点的安利卡片（900 × 1260 高清 PNG）
  */
 export async function generateSpotPoster(spot, cityName = '深圳', photoOverride = null) {
   const W = 900;
@@ -116,14 +133,14 @@ export async function generateSpotPoster(spot, cityName = '深圳', photoOverrid
 
   // 顶栏品牌标识
   ctx.fillStyle = '#0284C7';
-  drawRoundedRect(ctx, 84, 80, 210, 42, 21);
+  drawRoundedRect(ctx, 84, 80, 212, 42, 21);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `700 20px ${FONT_STACK}`;
   ctx.fillText('🪁 周末去哪里遛娃', 102, 108);
 
   ctx.fillStyle = '#059669';
-  ctx.font = '700 21px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `700 21px ${FONT_STACK}`;
   ctx.textAlign = 'right';
   ctx.fillText(`📍 ${cityName} · ${spot.district}`, W - 84, 108);
   ctx.textAlign = 'left';
@@ -133,39 +150,46 @@ export async function generateSpotPoster(spot, cityName = '深圳', photoOverrid
   drawCoverImage(ctx, coverImg, 84, 146, W - 168, 404, 24);
 
   // 封面左下角年龄段亮色徽章
-  drawRoundedRect(ctx, 104, 490, 250, 42, 21);
+  ctx.font = `700 20px ${FONT_STACK}`;
+  const ageTxt = `👶 ${spot.ageLabel}`;
+  const ageW = Math.min(ctx.measureText(ageTxt).width + 38, 360);
+  drawRoundedRect(ctx, 104, 490, ageW, 42, 21);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
   ctx.fill();
   ctx.fillStyle = '#0284C7';
-  ctx.font = '700 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-  ctx.fillText(`👶 ${spot.ageLabel}`, 122, 518);
+  ctx.fillText(fitSingleLine(ctx, ageTxt, ageW - 28), 122, 518);
 
   // 地点主标题
   ctx.fillStyle = '#0F172A';
-  ctx.font = '800 35px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `800 34px ${FONT_STACK}`;
   const titleLines = wrapText(ctx, spot.name, W - 168, 2);
-  let y = 604;
+  let y = 602;
   for (const line of titleLines) {
     ctx.fillText(line, 84, y);
-    y += 46;
+    y += 45;
   }
 
   // 一句话亮点
   ctx.fillStyle = '#475569';
-  ctx.font = '500 22px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `500 22px ${FONT_STACK}`;
   const sumLines = wrapText(ctx, spot.summary, W - 168, 2);
-  y += 4;
+  y += 2;
   for (const line of sumLines) {
     ctx.fillText(line, 84, y);
-    y += 33;
+    y += 32;
   }
 
   // 3 格核心信息胶囊
-  y += 16;
+  y += 14;
   const infoCards = [
-    { label: '费用参考', value: spot.priceText.slice(0, 12), bg: '#E0F2FE', fg: '#0369A1' },
+    { label: '费用参考', value: getShortPrice(spot), bg: '#E0F2FE', fg: '#0369A1' },
     { label: '建议游玩', value: spot.duration || '2 - 4 小时', bg: '#D1FAE5', fg: '#047857' },
-    { label: '拥挤程度', value: (spot.crowdLevel || '适中').slice(0, 9), bg: '#FFE4E6', fg: '#BE123C' },
+    {
+      label: '现场人流',
+      value: String(spot.crowdLevel || '适中').split('（')[0].split('，')[0],
+      bg: '#FFE4E6',
+      fg: '#BE123C',
+    },
   ];
   const boxW = (W - 168 - 28) / 3;
   infoCards.forEach((item, idx) => {
@@ -174,34 +198,38 @@ export async function generateSpotPoster(spot, cityName = '深圳', photoOverrid
     ctx.fillStyle = item.bg;
     ctx.fill();
     ctx.fillStyle = item.fg;
-    ctx.font = '600 18px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-    ctx.fillText(item.label, bx + 18, y + 31);
+    ctx.font = `600 17px ${FONT_STACK}`;
+    ctx.fillText(item.label, bx + 16, y + 30);
     ctx.fillStyle = '#0F172A';
-    ctx.font = '700 21px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-    ctx.fillText(item.value, bx + 18, y + 64);
+    ctx.font = `700 20px ${FONT_STACK}`;
+    ctx.fillText(fitSingleLine(ctx, item.value, boxW - 32), bx + 16, y + 63);
   });
 
   // 玩什么清单
-  y += 122;
+  y += 120;
   ctx.fillStyle = '#0284C7';
-  ctx.font = '700 24px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `700 23px ${FONT_STACK}`;
   ctx.fillText('🎯 周末去玩什么', 84, y);
-  y += 36;
+  y += 34;
 
   ctx.fillStyle = '#1E293B';
-  ctx.font = '500 21px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `500 20px ${FONT_STACK}`;
+  const maxListY = H - 270;
   (spot.highlights || []).slice(0, 3).forEach((hl) => {
+    if (y > maxListY) return;
     const lines = wrapText(ctx, `• ${hl}`, W - 180, 2);
     lines.forEach((l) => {
-      ctx.fillText(l, 92, y);
-      y += 31;
+      if (y <= maxListY) {
+        ctx.fillText(l, 92, y);
+        y += 30;
+      }
     });
-    y += 5;
+    y += 4;
   });
 
   // 宝爸宝妈防踩坑贴士
-  y = Math.min(y + 8, H - 252);
-  drawRoundedRect(ctx, 84, y, W - 168, 118, 20);
+  const tipY = H - 252;
+  drawRoundedRect(ctx, 84, tipY, W - 168, 118, 20);
   ctx.fillStyle = '#F0F9FF';
   ctx.fill();
   ctx.strokeStyle = '#BAE6FD';
@@ -209,13 +237,13 @@ export async function generateSpotPoster(spot, cityName = '深圳', photoOverrid
   ctx.stroke();
 
   ctx.fillStyle = '#0369A1';
-  ctx.font = '700 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-  ctx.fillText('💡 带娃避坑 & 装备提醒', 108, y + 36);
+  ctx.font = `700 20px ${FONT_STACK}`;
+  ctx.fillText('💡 带娃避坑 & 装备提醒', 108, tipY + 35);
   ctx.fillStyle = '#334155';
-  ctx.font = '500 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `500 19px ${FONT_STACK}`;
   const tipLines = wrapText(ctx, spot.tips, W - 216, 2);
   tipLines.forEach((l, i) => {
-    ctx.fillText(l, 108, y + 69 + i * 28);
+    ctx.fillText(l, 108, tipY + 67 + i * 28);
   });
 
   // 底部签名条
@@ -227,11 +255,11 @@ export async function generateSpotPoster(spot, cityName = '深圳', photoOverrid
   ctx.stroke();
 
   ctx.fillStyle = '#64748B';
-  ctx.font = '500 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `500 19px ${FONT_STACK}`;
   ctx.fillText('保存图片转发给同城宝爸宝妈 · 周末轻松带娃不纠结', 84, H - 74);
 
   ctx.fillStyle = '#F43F5E';
-  ctx.font = '700 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `700 20px ${FONT_STACK}`;
   ctx.textAlign = 'right';
   ctx.fillText(`★ ${(spot.rating || 4.8).toFixed(1)} 好评推荐`, W - 84, H - 74);
   ctx.textAlign = 'left';
@@ -240,7 +268,7 @@ export async function generateSpotPoster(spot, cityName = '深圳', photoOverrid
 }
 
 /**
- * 生成「实景照片打卡分享卡」（900 × 1180 高清亮色拍立得风 PNG）
+ * 2. 生成「实景照片打卡分享卡」（900 × 1180 高清亮色拍立得风 PNG）
  */
 export async function generatePhotoCardPoster(post, cityName = '深圳') {
   const W = 900;
@@ -273,11 +301,11 @@ export async function generatePhotoCardPoster(post, cityName = '深圳') {
   drawRoundedRect(ctx, 84, 84, 212, 40, 20);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 19px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `700 19px ${FONT_STACK}`;
   ctx.fillText('📸 宝爸宝妈实景打卡', 102, 111);
 
   ctx.fillStyle = '#0284C7';
-  ctx.font = '700 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `700 20px ${FONT_STACK}`;
   ctx.textAlign = 'right';
   ctx.fillText(`${cityName} · ${post.visitTime || '近期实拍'}`, W - 84, 111);
   ctx.textAlign = 'left';
@@ -287,22 +315,22 @@ export async function generatePhotoCardPoster(post, cityName = '深圳') {
   if (imgs.length >= 2 && imgs[1]) {
     const gap = 12;
     const halfW = (W - 168 - gap) / 2;
-    drawCoverImage(ctx, imgs[0], 84, 148, halfW, 500, 22);
-    drawCoverImage(ctx, imgs[1], 84 + halfW + gap, 148, halfW, 500, 22);
+    drawCoverImage(ctx, imgs[0], 84, 148, halfW, 490, 22);
+    drawCoverImage(ctx, imgs[1], 84 + halfW + gap, 148, halfW, 490, 22);
   } else {
-    drawCoverImage(ctx, imgs[0], 84, 148, W - 168, 500, 24);
+    drawCoverImage(ctx, imgs[0], 84, 148, W - 168, 490, 24);
   }
 
   // 地点名胶囊
-  drawRoundedRect(ctx, 84, 678, W - 168, 54, 16);
+  drawRoundedRect(ctx, 84, 666, W - 168, 54, 16);
   ctx.fillStyle = '#F0F9FF';
   ctx.fill();
   ctx.fillStyle = '#0369A1';
-  ctx.font = '800 24px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-  const spotTitle = wrapText(ctx, `📍 ${post.spotName}`, W - 208, 1)[0];
-  ctx.fillText(spotTitle, 106, 713);
+  ctx.font = `800 24px ${FONT_STACK}`;
+  const spotTitle = fitSingleLine(ctx, `📍 ${post.spotName}`, W - 208);
+  ctx.fillText(spotTitle, 106, 701);
 
-  // 元信息标签
+  // 元信息标签（支持自动换行，避免溢出右侧边界）
   const stars = '★'.repeat(Math.max(1, Math.min(5, Number(post.rating) || 5)));
   const tags = [
     { txt: `👶 娃：${post.kidAge || '亲子出游'}`, bg: '#E0F2FE', fg: '#0369A1' },
@@ -310,25 +338,33 @@ export async function generatePhotoCardPoster(post, cityName = '深圳') {
     { txt: `${stars} 推荐`, bg: '#FFE4E6', fg: '#E11D48' },
   ];
   let tx = 84;
-  ctx.font = '700 19px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  let ty = 740;
+  const maxRight = W - 84;
+  ctx.font = `700 18px ${FONT_STACK}`;
   for (const tag of tags) {
-    const tw = ctx.measureText(tag.txt).width + 32;
-    drawRoundedRect(ctx, tx, 752, tw, 38, 19);
+    const tw = Math.min(ctx.measureText(tag.txt).width + 30, W - 168);
+    if (tx + tw > maxRight && tx > 84) {
+      tx = 84;
+      ty += 46;
+    }
+    drawRoundedRect(ctx, tx, ty, tw, 38, 19);
     ctx.fillStyle = tag.bg;
     ctx.fill();
     ctx.fillStyle = tag.fg;
-    ctx.fillText(tag.txt, tx + 16, 777);
-    tx += tw + 12;
+    ctx.fillText(fitSingleLine(ctx, tag.txt, tw - 24), tx + 15, ty + 25);
+    tx += tw + 10;
   }
 
   // 真实心得正文
   ctx.fillStyle = '#1E293B';
-  ctx.font = '500 24px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-  const lines = wrapText(ctx, `“${post.caption}”`, W - 168, 5);
-  let y = 836;
+  ctx.font = `500 23px ${FONT_STACK}`;
+  const captionStartY = ty + 78;
+  const maxLines = ty > 740 ? 4 : 5;
+  const lines = wrapText(ctx, `“${post.caption}”`, W - 168, maxLines);
+  let y = captionStartY;
   for (const line of lines) {
     ctx.fillText(line, 84, y);
-    y += 38;
+    y += 37;
   }
 
   // 底部发布者与品牌水印
@@ -340,11 +376,15 @@ export async function generatePhotoCardPoster(post, cityName = '深圳') {
   ctx.stroke();
 
   ctx.fillStyle = '#0F172A';
-  ctx.font = '700 22px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-  ctx.fillText(`来自 ${post.author || '热心宝妈'} 的真实遛娃实拍`, 84, H - 76);
+  ctx.font = `700 22px ${FONT_STACK}`;
+  ctx.fillText(
+    fitSingleLine(ctx, `来自 ${post.author || '热心宝妈'} 的真实遛娃实拍`, W - 360),
+    84,
+    H - 76
+  );
 
   ctx.fillStyle = '#0284C7';
-  ctx.font = '700 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `700 20px ${FONT_STACK}`;
   ctx.textAlign = 'right';
   ctx.fillText('🪁 周末去哪里遛娃', W - 84, H - 76);
   ctx.textAlign = 'left';
@@ -353,7 +393,7 @@ export async function generatePhotoCardPoster(post, cityName = '深圳') {
 }
 
 /**
- * 生成「我的周末遛娃清单」多地点汇总海报（900 × 1260 高清 PNG）
+ * 3. 生成「我的周末遛娃清单」多地点汇总海报（900 × 1260 高清 PNG）
  */
 export async function generateListPoster(spots, cityName = '深圳', title = '本周末遛娃精选清单') {
   const W = 900;
@@ -389,15 +429,15 @@ export async function generateListPoster(spots, cityName = '深圳', title = '�
   ctx.restore();
 
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.font = '600 22px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `600 22px ${FONT_STACK}`;
   ctx.fillText(`📍 ${cityName} · 周末去哪里遛娃`, 88, 108);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 40px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-  ctx.fillText(title, 88, 166);
+  ctx.font = `800 38px ${FONT_STACK}`;
+  ctx.fillText(fitSingleLine(ctx, title, W - 176), 88, 166);
 
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.font = '500 21px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `500 21px ${FONT_STACK}`;
   ctx.fillText(`共精选 ${spots.length} 处宝藏带娃好去处 · 保存发给宝爸宝妈一起约`, 88, 210);
 
   let y = 278;
@@ -419,17 +459,21 @@ export async function generateListPoster(spots, cityName = '深圳', title = '�
     ctx.textAlign = 'left';
 
     ctx.fillStyle = '#0F172A';
-    ctx.font = '700 26px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-    const nameLine = wrapText(ctx, s.name, W - 270, 1)[0];
-    ctx.fillText(nameLine, 162, y + 52);
+    ctx.font = `700 25px ${FONT_STACK}`;
+    ctx.fillText(fitSingleLine(ctx, s.name, W - 266), 162, y + 52);
 
     ctx.fillStyle = '#0369A1';
-    ctx.font = '600 19px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-    ctx.fillText(`${s.district}  ·  ${s.ageLabel}  ·  ${s.priceText.slice(0, 12)}`, 162, y + 86);
+    ctx.font = `600 19px ${FONT_STACK}`;
+    const metaLine = `${s.district}  ·  ${s.ageLabel}  ·  ${getShortPrice(s)}`;
+    ctx.fillText(fitSingleLine(ctx, metaLine, W - 266), 162, y + 86);
 
     ctx.fillStyle = '#475569';
-    ctx.font = '500 19px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
-    const hl = wrapText(ctx, `玩什么：${(s.highlights && s.highlights[0]) || s.summary}`, W - 270, 1)[0];
+    ctx.font = `500 19px ${FONT_STACK}`;
+    const hl = fitSingleLine(
+      ctx,
+      `玩什么：${(s.highlights && s.highlights[0]) || s.summary}`,
+      W - 266
+    );
     ctx.fillText(hl, 162, y + 120);
 
     y += 168;
@@ -437,13 +481,202 @@ export async function generateListPoster(spots, cityName = '深圳', title = '�
 
   if (spots.length > maxShow) {
     ctx.fillStyle = '#64748B';
-    ctx.font = '600 21px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+    ctx.font = `600 20px ${FONT_STACK}`;
     ctx.fillText(`…… 还有其余 ${spots.length - maxShow} 处收藏地点，打开链接查看完整攻略`, 88, y + 12);
   }
 
   ctx.fillStyle = '#64748B';
-  ctx.font = '500 20px "PingFang SC", "Noto Sans SC", system-ui, sans-serif';
+  ctx.font = `500 20px ${FONT_STACK}`;
   ctx.fillText('周末去哪里遛娃 · 城市亲子出游图鉴', 88, H - 76);
+
+  return canvas.toDataURL('image/png');
+}
+
+/**
+ * 4. 生成「周六 + 周日两天亲子行程单」高清海报（900 × 1280 PNG）
+ */
+export async function generateWeekendPlanPoster(
+  satSpots = [],
+  sunSpots = [],
+  packingItems = [],
+  planNotes = {},
+  cityName = '深圳'
+) {
+  const W = 900;
+  const H = 1280;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#E0F2FE');
+  bg.addColorStop(0.5, '#F4F9FD');
+  bg.addColorStop(1, '#D1FAE5');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(14, 52, 90, 0.11)';
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 12;
+  drawRoundedRect(ctx, 44, 44, W - 88, H - 88, 32);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.restore();
+
+  // 海洋蓝→薄荷绿渐变顶栏
+  const headerGrad = ctx.createLinearGradient(44, 44, W - 44, 215);
+  headerGrad.addColorStop(0, '#0284C7');
+  headerGrad.addColorStop(1, '#059669');
+  ctx.save();
+  drawRoundedRect(ctx, 44, 44, W - 88, 178, 32);
+  ctx.fillStyle = headerGrad;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = `600 20px ${FONT_STACK}`;
+  ctx.fillText(`🪁 周末去哪里遛娃 · ${cityName}亲子行程卡`, 84, 98);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 38px ${FONT_STACK}`;
+  ctx.fillText('本周末两天带娃行程单', 84, 152);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = `500 20px ${FONT_STACK}`;
+  ctx.fillText(
+    `周六 ${satSpots.length} 处  ·  周日 ${sunSpots.length} 处  ·  行前装备一键核对不漏带`,
+    84,
+    194
+  );
+
+  const drawDaySection = (startY, dayLabel, subLabel, pillBg, pillFg, cardBg, spots) => {
+    // 日期胶囊标题
+    drawRoundedRect(ctx, 84, startY, 128, 38, 19);
+    ctx.fillStyle = pillBg;
+    ctx.fill();
+    ctx.fillStyle = pillFg;
+    ctx.font = `800 19px ${FONT_STACK}`;
+    ctx.fillText(dayLabel, 108, startY + 25);
+
+    ctx.fillStyle = '#0F172A';
+    ctx.font = `800 22px ${FONT_STACK}`;
+    ctx.fillText(subLabel, 226, startY + 26);
+
+    let y = startY + 54;
+    if (spots.length === 0) {
+      drawRoundedRect(ctx, 84, y, W - 168, 76, 18);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fill();
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = `500 19px ${FONT_STACK}`;
+      ctx.fillText('这一天留白在家休息或自由发挥～', 112, y + 46);
+      return y + 96;
+    }
+
+    const shown = spots.slice(0, 2);
+    for (let i = 0; i < shown.length; i++) {
+      const s = shown[i];
+      const note = planNotes[s.id];
+      const cardH = note ? 116 : 96;
+      drawRoundedRect(ctx, 84, y, W - 168, cardH, 18);
+      ctx.fillStyle = cardBg;
+      ctx.fill();
+
+      ctx.fillStyle = pillFg;
+      ctx.beginPath();
+      ctx.arc(118, y + 38, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 17px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(i + 1), 118, y + 44);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#0F172A';
+      ctx.font = `700 23px ${FONT_STACK}`;
+      ctx.fillText(fitSingleLine(ctx, s.name, W - 248), 148, y + 42);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = `500 18px ${FONT_STACK}`;
+      const meta = `${s.district} · ${s.ageLabel} · ${getShortPrice(s)} · 约${s.duration || '2-4小时'}`;
+      ctx.fillText(fitSingleLine(ctx, meta, W - 248), 148, y + 74);
+
+      if (note) {
+        ctx.fillStyle = pillFg;
+        ctx.font = `600 17px ${FONT_STACK}`;
+        ctx.fillText(fitSingleLine(ctx, `📝 备注：${note}`, W - 248), 148, y + 102);
+      }
+      y += cardH + 14;
+    }
+    if (spots.length > shown.length) {
+      ctx.fillStyle = '#64748B';
+      ctx.font = `600 17px ${FONT_STACK}`;
+      ctx.fillText(`+ 另有 ${spots.length - shown.length} 处安排`, 96, y + 12);
+      y += 28;
+    }
+    return y + 14;
+  };
+
+  let curY = 252;
+  curY = drawDaySection(
+    curY,
+    '周六安排',
+    'Saturday 亲子出发',
+    '#E0F2FE',
+    '#0369A1',
+    '#F4F9FD',
+    satSpots
+  );
+  curY = drawDaySection(
+    curY,
+    '周日安排',
+    'Sunday 轻松遛娃',
+    '#D1FAE5',
+    '#047857',
+    '#F1FCF7',
+    sunSpots
+  );
+
+  // 底部自动合并行前必带装备清单区
+  const gearY = Math.min(Math.max(curY + 8, H - 356), H - 320);
+  const gearH = H - 128 - gearY;
+  drawRoundedRect(ctx, 84, gearY, W - 168, gearH, 22);
+  ctx.fillStyle = '#F0F9FF';
+  ctx.fill();
+  ctx.strokeStyle = '#BAE6FD';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#0369A1';
+  ctx.font = `800 21px ${FONT_STACK}`;
+  ctx.fillText('🎒 本周行程必带装备汇总（出发前核对）', 110, gearY + 38);
+
+  const itemsToDraw = packingItems.slice(0, 6);
+  const colW = (W - 224) / 2;
+  ctx.fillStyle = '#334155';
+  ctx.font = `500 18px ${FONT_STACK}`;
+  itemsToDraw.forEach((item, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const ix = 110 + col * (colW + 16);
+    const iy = gearY + 74 + row * 34;
+    if (iy < gearY + gearH - 12) {
+      ctx.fillText(fitSingleLine(ctx, `☐ ${item}`, colW), ix, iy);
+    }
+  });
+
+  // 页脚
+  ctx.fillStyle = '#64748B';
+  ctx.font = `500 19px ${FONT_STACK}`;
+  ctx.fillText('保存发给另一半或家庭群 · 周末按表出发不慌张', 84, H - 76);
+
+  ctx.fillStyle = '#0284C7';
+  ctx.font = `700 19px ${FONT_STACK}`;
+  ctx.textAlign = 'right';
+  ctx.fillText('🪁 周末去哪里遛娃', W - 84, H - 76);
+  ctx.textAlign = 'left';
 
   return canvas.toDataURL('image/png');
 }
