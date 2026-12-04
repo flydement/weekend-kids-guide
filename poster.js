@@ -296,13 +296,15 @@ export async function generatePhotoCardPoster(post, cityName = '深圳') {
   ctx.fill();
   ctx.restore();
 
-  // 顶栏
-  ctx.fillStyle = '#059669';
-  drawRoundedRect(ctx, 84, 84, 212, 40, 20);
+  // 顶栏（1-2星自动切换为避坑实拍提醒样式）
+  const ratingNum = Math.max(1, Math.min(5, Number(post.rating) || 5));
+  const isWarningPost = ratingNum <= 2;
+  ctx.fillStyle = isWarningPost ? '#E11D48' : '#059669';
+  drawRoundedRect(ctx, 84, 84, 224, 40, 20);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `700 19px ${FONT_STACK}`;
-  ctx.fillText('📸 宝爸宝妈实景打卡', 102, 111);
+  ctx.fillText(isWarningPost ? '⚠️ 宝爸宝妈实景避坑' : '📸 宝爸宝妈实景打卡', 102, 111);
 
   ctx.fillStyle = '#0284C7';
   ctx.font = `700 20px ${FONT_STACK}`;
@@ -323,19 +325,33 @@ export async function generatePhotoCardPoster(post, cityName = '深圳') {
 
   // 地点名胶囊
   drawRoundedRect(ctx, 84, 666, W - 168, 54, 16);
-  ctx.fillStyle = '#F0F9FF';
+  ctx.fillStyle = isWarningPost ? '#FFF1F2' : '#F0F9FF';
   ctx.fill();
-  ctx.fillStyle = '#0369A1';
+  ctx.fillStyle = isWarningPost ? '#BE123C' : '#0369A1';
   ctx.font = `800 24px ${FONT_STACK}`;
   const spotTitle = fitSingleLine(ctx, `📍 ${post.spotName}`, W - 208);
   ctx.fillText(spotTitle, 106, 701);
 
-  // 元信息标签（支持自动换行，避免溢出右侧边界）
-  const stars = '★'.repeat(Math.max(1, Math.min(5, Number(post.rating) || 5)));
+  // 元信息标签（支持自动换行，完整区分 1-5 星含义）
+  const stars = '★'.repeat(ratingNum);
+  const ratingTextMap = {
+    1: `⚠️ ${stars} 避雷/不推荐`,
+    2: `⚠️ ${stars} 不太推荐`,
+    3: `${stars} 中规中矩`,
+    4: `${stars} 值得推荐`,
+    5: `${stars} 强烈安利`,
+  };
+  const ratingColors =
+    ratingNum <= 2
+      ? { bg: '#FFE4E6', fg: '#BE123C' }
+      : ratingNum === 3
+      ? { bg: '#E0F2FE', fg: '#0369A1' }
+      : { bg: '#D1FAE5', fg: '#047857' };
+
   const tags = [
     { txt: `👶 娃：${post.kidAge || '亲子出游'}`, bg: '#E0F2FE', fg: '#0369A1' },
-    { txt: `👥 ${post.crowd || '适中'}`, bg: '#D1FAE5', fg: '#047857' },
-    { txt: `${stars} 推荐`, bg: '#FFE4E6', fg: '#E11D48' },
+    { txt: `👥 ${post.crowd || '适中'}`, bg: '#EDF5FB', fg: '#334155' },
+    { txt: ratingTextMap[ratingNum], bg: ratingColors.bg, fg: ratingColors.fg },
   ];
   let tx = 84;
   let ty = 740;

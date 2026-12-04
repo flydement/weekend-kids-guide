@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0284c7" />
-  <title>周末去哪里遛娃 · 城市亲子出游图鉴（8 城 72 处精选 · 多城可扩展）</title>
+  <title>周末去哪里遛娃 · 城市亲子出游图鉴（12 城 134 处精选 · 粤港澳大湾区深度覆盖）</title>
   <meta
     name="description"
-    content="周末去哪里遛娃：以深圳为深度首发城市，覆盖广州、上海、杭州、北京、成都、南京、苏州 8 城 72 处精选并支持持续扩展的亮色亲子出游图鉴。按娃的年龄、天气场景、交互地图、附近距离与母婴设施精准筛选，支持多地对比、周末行程智能排班、行前装备总清单、高清分享海报与现场实景照片墙。"
+    content="周末去哪里遛娃：深度覆盖深圳（40处）、广州（20处）、香港、珠海、东莞、惠州等粤港澳大湾区 6 城及全国 12 城 134 处精选的亮色亲子出游图鉴。按娃的年龄、天气场景、交互地图、附近距离与母婴设施精准筛选，支持多地对比、周末排班、行前装备总清单、高清分享海报与 1-5 星真实避雷实景墙。"
   />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="周末去哪里遛娃 · 8 城 72 处亲子出游图鉴" />
+  <meta property="og:title" content="周末去哪里遛娃 · 12 城 134 处亲子出游图鉴（大湾区深度版）" />
   <meta
     property="og:description"
-    content="3 秒锁定周末带娃好去处：按年龄、天气、地图与母婴设施筛选，一键对比、规划周六周日行程并生成高清分享海报。"
+    content="3 秒锁定周末带娃好去处：深圳40处、广州20处、香港/珠海/东莞/惠州及全国12城，支持横向对比、交互地图与 1-5 星实景避雷。"
   />
   <link rel="manifest" href="manifest.json" />
   <link
@@ -111,7 +111,7 @@
               📤 分享当前推荐
             </button>
             <button id="heroSwitchCityBtn" class="btn btn-outline" type="button">
-              🏙️ 8 城切换 / 扩展
+              🏙️ 12 城切换 / 大湾区
             </button>
           </div>
         </div>
@@ -176,43 +176,47 @@
         </div>
       </div>
 
-      <!-- 交互式城市地图视图 v3 -->
+      <!-- 交互式城市地图视图 v4（含片区直跳条 + 40 点高密度防撞） -->
       <div id="cityMapPanel" class="city-map-panel" aria-label="城市遛娃地图分布">
-        <div class="map-canvas-wrap">
-          <svg class="map-topo-svg" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0,365 Q180,315 360,370 T800,342 L800,500 L0,500 Z" fill="rgba(14,165,233,0.10)" />
-            <path d="M0,420 Q240,385 490,428 T800,404 L800,500 L0,500 Z" fill="rgba(2,132,199,0.08)" />
-            <circle cx="140" cy="120" r="110" fill="rgba(16,185,129,0.07)" />
-            <circle cx="660" cy="140" r="130" fill="rgba(14,165,233,0.07)" />
-            <path d="M70,248 Q320,175 560,224 T760,185" fill="none" stroke="rgba(2,132,199,0.14)" stroke-width="2" stroke-dasharray="6 6" />
-          </svg>
+        <div id="mapDistrictBar" class="map-district-bar" aria-label="地图片区快捷筛选"></div>
+        <div class="map-main-split">
+          <div class="map-canvas-wrap">
+            <svg class="map-topo-svg" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0,365 Q180,315 360,370 T800,342 L800,500 L0,500 Z" fill="rgba(14,165,233,0.10)" />
+              <path d="M0,420 Q240,385 490,428 T800,404 L800,500 L0,500 Z" fill="rgba(2,132,199,0.08)" />
+              <circle cx="140" cy="120" r="110" fill="rgba(16,185,129,0.07)" />
+              <circle cx="660" cy="140" r="130" fill="rgba(14,165,233,0.07)" />
+              <path d="M70,248 Q320,175 560,224 T760,185" fill="none" stroke="rgba(2,132,199,0.14)" stroke-width="2" stroke-dasharray="6 6" />
+            </svg>
 
-          <div class="map-legend">
-            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-mint);"></span>免费</span>
-            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-indigo);"></span>室内</span>
-            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-blue);"></span>其他</span>
-            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-coral);"></span>选中</span>
+            <div class="map-legend">
+              <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-mint);"></span>免费</span>
+              <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-indigo);"></span>室内</span>
+              <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-blue);"></span>其他</span>
+              <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-coral);"></span>选中</span>
+            </div>
+
+            <div class="map-controls" role="group" aria-label="地图控制">
+              <button id="mapToggleLabelsBtn" class="map-ctrl-btn" type="button" title="显示或收起全部地名标签">🏷️ 地名</button>
+              <button id="mapZoomInBtn" class="map-ctrl-btn is-icon" type="button" aria-label="放大地图" title="放大">＋</button>
+              <button id="mapZoomOutBtn" class="map-ctrl-btn is-icon" type="button" aria-label="缩小地图" title="缩小">－</button>
+              <button id="mapZoomResetBtn" class="map-ctrl-btn is-icon" type="button" aria-label="重置视图" title="重置视图">⟲</button>
+            </div>
+
+            <div class="map-compass" aria-hidden="true">N ↑</div>
+
+            <div id="mapStage" class="map-stage">
+              <div id="mapDistrictsLayer" class="map-districts-layer" aria-hidden="true"></div>
+              <div id="mapPinsLayer" class="map-pins-layer"></div>
+            </div>
           </div>
-
-          <div class="map-controls" role="group" aria-label="地图控制">
-            <button id="mapToggleLabelsBtn" class="map-ctrl-btn" type="button" title="显示或收起全部地名标签">🏷️ 地名</button>
-            <button id="mapZoomInBtn" class="map-ctrl-btn is-icon" type="button" aria-label="放大地图" title="放大">＋</button>
-            <button id="mapZoomOutBtn" class="map-ctrl-btn is-icon" type="button" aria-label="缩小地图" title="缩小">－</button>
-            <button id="mapZoomResetBtn" class="map-ctrl-btn is-icon" type="button" aria-label="重置视图" title="重置视图">⟲</button>
-          </div>
-
-          <div class="map-compass" aria-hidden="true">N ↑</div>
-
-          <div id="mapStage" class="map-stage">
-            <div id="mapDistrictsLayer" class="map-districts-layer" aria-hidden="true"></div>
-            <div id="mapPinsLayer" class="map-pins-layer"></div>
-          </div>
+          <aside id="mapSidebar" class="map-sidebar"></aside>
         </div>
-        <aside id="mapSidebar" class="map-sidebar"></aside>
       </div>
 
-      <!-- 地点卡片网格 -->
+      <!-- 地点卡片网格 & 大城分页加载条 -->
       <div id="spotsGrid" class="spots-grid"></div>
+      <div id="spotsPaginationBar" class="spots-pagination-bar" hidden></div>
     </section>
 
     <!-- ==================== 视图二：实景照片墙 ==================== -->
@@ -220,11 +224,17 @@
       <div class="section-banner">
         <div>
           <h2>📸 宝爸宝妈去玩的实景照片墙</h2>
-          <p>真实实拍不踩坑！看看大家本周末刚拍的现场人流与玩法，支持晒图、互助留言追问，还能一键生成拍立得打卡海报分享！</p>
+          <p>真实实拍不踩坑！支持 1-5 星如实打分（1-2 星为避雷不推荐），帮同城宝爸宝妈提前避坑、放心出发！</p>
         </div>
         <button id="bannerUploadPhotoBtn" class="btn btn-mint" type="button">
           📷 发布我的遛娃实景照
         </button>
+      </div>
+
+      <div id="photoRatingFilter" class="photo-rating-bar" aria-label="按口碑星级筛选">
+        <button class="filter-chip is-active" data-photo-rating="all" type="button">全部实景评价</button>
+        <button class="filter-chip is-mint" data-photo-rating="good" type="button">🔥 高分推荐 (4-5★)</button>
+        <button class="filter-chip is-warn-chip" data-photo-rating="warn" type="button">⚠️ 避雷 / 不推荐 (1-2★)</button>
       </div>
 
       <div class="photo-filter-bar">
@@ -268,7 +278,7 @@
       <div id="footprintProgressCard" class="progress-card">
         <div>
           <div style="font-weight:800; font-size:1rem; color:var(--text-primary);">
-            🏆 <span id="progressCityName">深圳</span>亲子探索足迹：<span id="visitedCountText" style="color:var(--brand-mint);">0 / 24</span>
+            🏆 <span id="progressCityName">深圳</span>亲子探索足迹：<span id="visitedCountText" style="color:var(--brand-mint);">0 / 40</span>
           </div>
           <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">
             在任意地点攻略页点「✅ 带娃去过啦」，记录你们的城市成长地图
@@ -351,7 +361,7 @@
   </main>
 
   <footer class="site-footer">
-    周末去哪里遛娃 v3.0 · 深圳首发 + 8 城 72 处精选且支持无限扩展新城市 · 收藏、行程、装备清单与实景照片均在本地浏览器安全持久保存
+    周末去哪里遛娃 v4.0 · 粤港澳大湾区 6 城深度覆盖 + 全国 12 城 134 处精选（支持无限扩展）· 收藏、行程、装备清单与实景照片均在本地浏览器安全持久保存
   </footer>
 
   <!-- ==================== 悬浮多地对比托盘 ==================== -->
@@ -437,12 +447,15 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">实测推荐星级</label>
+            <label class="form-label">实测推荐星级（1-2 星为不推荐 / 避雷提醒）</label>
             <div id="photoStarPicker" class="star-picker" role="radiogroup" aria-label="推荐星级">
-              <button class="star-pick-btn" data-star="3" type="button">★★★ 还行</button>
-              <button class="star-pick-btn" data-star="4" type="button">★★★★ 推荐</button>
+              <button class="star-pick-btn is-warn" data-star="1" type="button">★ 避雷/不推荐</button>
+              <button class="star-pick-btn is-warn" data-star="2" type="button">★★ 不太推荐</button>
+              <button class="star-pick-btn" data-star="3" type="button">★★★ 中规中矩</button>
+              <button class="star-pick-btn" data-star="4" type="button">★★★★ 值得推荐</button>
               <button class="star-pick-btn is-active" data-star="5" type="button">★★★★★ 强烈安利</button>
             </div>
+            <div id="photoStarHint" class="star-picker-hint">✨ 强烈安利：宝藏好去处，闭眼冲！</div>
           </div>
 
           <div class="form-group">
@@ -450,7 +463,7 @@
             <textarea
               id="photoCaptionInput"
               class="form-control"
-              placeholder="分享给其他宝爸宝妈：今天玩了什么？推车方便吗？有没有必带装备或停车避坑建议？"
+              placeholder="分享给其他宝爸宝妈：今天玩了什么？推车方便吗？如果踩坑了具体哪里不推荐？"
               required
             ></textarea>
           </div>
@@ -466,32 +479,32 @@
 
   <!-- ==================== 弹窗：城市切换 & 扩展新城市 ==================== -->
   <div id="cityModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cityModalTitle">
-    <div class="modal-dialog is-compact">
+    <div class="modal-dialog">
       <div class="modal-header">
-        <h2 id="cityModalTitle" class="modal-title">🏙️ 选择或扩展城市</h2>
+        <h2 id="cityModalTitle" class="modal-title">🏙️ 选择城市（12 城 134 处精选）或扩展新城市</h2>
         <button class="modal-close" data-close-modal="cityModal" type="button" aria-label="关闭">✕</button>
       </div>
       <div class="modal-body">
         <p style="margin:0 0 14px; font-size:0.88rem; color:var(--text-secondary);">
-          以<strong>深圳（24 处）</strong>为深度首发城市，已上线广州、上海、杭州、北京、成都、南京、苏州共 <strong>8 城 72 处</strong> 精选点位，并支持随时新增任意新城市。
+          深度覆盖<strong>粤港澳大湾区 6 城（深圳 40 · 广州 20 · 香港 10 · 珠海 8 · 东莞 8 · 惠州 8）</strong>及上海、杭州、北京、成都、南京、苏州，共 <strong>12 城 134 处</strong>，并支持随时新增任意城市。
         </p>
-        <div id="cityGrid" class="city-grid"></div>
+        <div id="cityGrid" class="city-sections"></div>
 
         <form id="addCityForm" style="background:var(--bg-page); border:1px solid var(--border-light); border-radius:16px; padding:16px;">
           <h3 style="margin:0 0 12px; font-size:0.96rem; font-weight:800; color:var(--brand-blue-hover);">➕ 新增自定义城市</h3>
           <div class="form-grid">
             <div class="form-group" style="margin-bottom:8px;">
               <label class="form-label" for="newCityNameInput">城市名称</label>
-              <input id="newCityNameInput" class="form-control" type="text" placeholder="例如：东莞 / 珠海 / 武汉" required />
+              <input id="newCityNameInput" class="form-control" type="text" placeholder="例如：佛山 / 武汉 / 厦门" required />
             </div>
             <div class="form-group" style="margin-bottom:8px;">
               <label class="form-label" for="newCityDistrictsInput">主要片区（逗号分隔）</label>
-              <input id="newCityDistrictsInput" class="form-control" type="text" placeholder="例如：松山湖,南城,东城" />
+              <input id="newCityDistrictsInput" class="form-control" type="text" placeholder="例如：顺德,禅城,南海" />
             </div>
           </div>
           <div class="form-group" style="margin-bottom:12px;">
             <label class="form-label" for="newCityTaglineInput">城市遛娃一句话介绍</label>
-            <input id="newCityTaglineInput" class="form-control" type="text" placeholder="例如：环湖骑行、森林公园与轻松不挤的亲子周末" />
+            <input id="newCityTaglineInput" class="form-control" type="text" placeholder="例如：顺德美食、千灯湖草坪与轻松不挤的亲子周末" />
           </div>
           <button class="btn btn-primary btn-sm" type="submit">创建并切换到该城市</button>
         </form>

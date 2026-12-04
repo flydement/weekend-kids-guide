@@ -1,5 +1,5 @@
 /**
- * 本地持久化与图片存储引擎（v3.0）
+ * 本地持久化与图片存储引擎（v4.0）
  * - localStorage: 收藏夹、已去过足迹、行前打包勾选与自定义物品、周末行程与备注、
  *                 对比列表、实景留言与昵称、点赞、自定义城市与地点
  * - IndexedDB: 用户发布的实景照片帖（支持多图高清压缩保存，突破 localStorage 5MB 限制）
@@ -13,6 +13,10 @@ const STORE_PHOTOS = 'user_photos';
 const BUILTIN_CITY_IDS = [
   'shenzhen',
   'guangzhou',
+  'hongkong',
+  'zhuhai',
+  'dongguan',
+  'huizhou',
   'shanghai',
   'hangzhou',
   'beijing',

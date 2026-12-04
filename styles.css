@@ -1964,7 +1964,7 @@ textarea.form-control {
   box-shadow: var(--shadow-sm);
 }
 
-/* 交互式城市遛娃地图 v3（真实比例 + 零重叠圆形地标 + 片区水印 + 缩放与悬浮地名气泡） */
+/* 交互式城市遛娃地图 v4（片区快捷条 + 真实比例 + 高密度零重叠地标 + 片区水印 + 缩放） */
 .city-map-panel {
   display: none;
   margin-bottom: 24px;
@@ -1976,13 +1976,59 @@ textarea.form-control {
 }
 
 .city-map-panel.is-visible {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-district-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  background: #f8fcff;
+  border-bottom: 1px solid var(--border-light);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.map-district-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.map-district-pill {
+  border: 1px solid var(--border-light);
+  background: #ffffff;
+  color: var(--text-secondary);
+  border-radius: var(--radius-pill);
+  padding: 4px 11px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: var(--transition);
+}
+
+.map-district-pill:hover {
+  border-color: var(--brand-sky);
+  color: var(--brand-blue);
+  background: #f0f9ff;
+}
+
+.map-district-pill.is-active {
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
+  color: #ffffff;
+}
+
+.map-main-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.48fr) minmax(300px, 0.85fr);
+  grid-template-columns: minmax(0, 1.52fr) minmax(300px, 0.85fr);
 }
 
 .map-canvas-wrap {
   position: relative;
-  min-height: 470px;
+  min-height: 510px;
   background: radial-gradient(circle at 22% 18%, #ffffff 0%, #eaf6ff 48%, #d7f1fb 100%);
   border-right: 1px solid var(--border-light);
   overflow: hidden;
@@ -2317,27 +2363,201 @@ textarea.form-control {
   flex-shrink: 0;
 }
 
-/* 实景星级选择器 & 宝妈互助留言 */
+/* 实景 1-5 星推荐/避雷选择器 & 宝妈互助留言 */
 .star-picker {
-  display: inline-flex;
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
 .star-pick-btn {
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--bg-page);
-  color: #94a3b8;
+  color: var(--text-secondary);
   border-radius: 10px;
-  padding: 6px 11px;
-  font-size: 0.92rem;
+  padding: 6px 10px;
+  font-size: 0.82rem;
   font-weight: 800;
   transition: var(--transition);
 }
 
-.star-pick-btn.is-active {
-  background: var(--bg-coral-soft);
+.star-pick-btn:hover {
+  border-color: var(--brand-sky);
+  color: var(--brand-blue);
+}
+
+.star-pick-btn.is-warn:hover {
   border-color: #fda4af;
+  color: #be123c;
+  background: #fff1f2;
+}
+
+.star-pick-btn.is-active {
+  background: var(--bg-mint-soft);
+  border-color: #34d399;
+  color: #047857;
+}
+
+.star-pick-btn.is-active[data-star="3"] {
+  background: var(--bg-sky-soft);
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.star-pick-btn.is-warn.is-active {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.24);
+}
+
+.star-picker-hint {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brand-mint);
+}
+
+.star-picker-hint.is-mid {
+  color: var(--brand-blue-hover);
+}
+
+.star-picker-hint.is-warn {
+  color: #be123c;
+}
+
+/* 实景墙口碑筛选条 & 避雷卡片样式 */
+.photo-rating-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filter-chip.is-warn-chip.is-active {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.22);
+}
+
+.photo-card.is-warning-post {
+  border-color: #fecdd3;
+  border-top: 3px solid var(--brand-coral);
+}
+
+.spot-rating.is-warn {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+.spot-rating.is-mid {
+  background: var(--bg-sky-soft);
+  color: #0369a1;
+}
+
+.spot-rating.is-good {
+  background: var(--bg-mint-soft);
+  color: #047857;
+}
+
+/* 高密度城市地图地标与侧栏切换条 */
+.map-pins-layer.is-dense .map-pin {
+  width: 26px;
+  height: 26px;
+  font-size: 0.76rem;
+  border-width: 2px;
+}
+
+.map-pin.has-visible-label {
+  z-index: 10;
+}
+
+.map-sidebar-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* 大城市分页展开条 */
+.spots-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+
+.spots-pagination-bar[hidden] {
+  display: none;
+}
+
+/* 城市弹窗按区域分组（大湾区 / 全国热门 / 自建） */
+.city-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.city-region-title {
+  margin: 0 0 10px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--brand-blue-hover);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.city-sections .city-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+
+.city-card-wrap {
+  position: relative;
+}
+
+.city-card-wrap .city-card {
+  width: 100%;
+  height: 100%;
+  padding-right: 36px;
+}
+
+.city-del-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-muted);
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+  display: grid;
+  place-items: center;
+}
+
+.city-del-btn:hover {
+  background: var(--bg-coral-soft);
   color: var(--brand-coral);
+}
+
+.detail-mini-post.is-warning-post {
+  border-color: #fecdd3;
+  border-top: 3px solid var(--brand-coral);
 }
 
 .photo-comments-box {
@@ -2955,12 +3175,16 @@ body.has-compare-tray .site-footer {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .city-map-panel.is-visible {
+  .map-main-split {
     grid-template-columns: 1fr;
   }
 
+  .city-sections .city-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .map-canvas-wrap {
-    min-height: 380px;
+    min-height: 400px;
     border-right: none;
     border-bottom: 1px solid var(--border-light);
   }
@@ -3111,7 +3335,11 @@ body.has-compare-tray .site-footer {
   }
 
   .map-canvas-wrap {
-    min-height: 360px;
+    min-height: 370px;
+  }
+
+  .map-canvas-wrap.is-dense {
+    min-height: 430px;
   }
 
   .map-legend {
@@ -3147,6 +3375,13 @@ body.has-compare-tray .site-footer {
     font-size: 0.82rem;
   }
 
+  .map-pins-layer.is-dense .map-pin {
+    width: 22px;
+    height: 22px;
+    font-size: 0.66rem;
+    border-width: 1.8px;
+  }
+
   .spots-grid,
   .photo-grid,
   .planner-grid,
@@ -3154,6 +3389,7 @@ body.has-compare-tray .site-footer {
   .facility-grid,
   .form-grid,
   .city-grid,
+  .city-sections .city-grid,
   .detail-photos-strip,
   .packing-list,
   .nearby-spots-grid {
@@ -3238,6 +3474,13 @@ body.has-compare-tray .site-footer {
     height: 28px;
     font-size: 0.78rem;
   }
+
+  .map-pins-layer.is-dense .map-pin {
+    width: 21px;
+    height: 21px;
+    font-size: 0.64rem;
+  }
 }
+
 
 
