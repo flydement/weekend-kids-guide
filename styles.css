@@ -1658,6 +1658,470 @@ textarea.form-control {
   }
 }
 
+/* ==========================================================================
+   v2.0 增强组件：周末场景速配、交互式城市地图、行前清单、足迹进度、实景留言与灯箱切图
+   ========================================================================== */
+.scenario-section {
+  margin-bottom: 20px;
+}
+
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.scenario-card {
+  border: 1.5px solid var(--border-light);
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+}
+
+.scenario-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand-sky);
+  box-shadow: var(--shadow-md);
+}
+
+.scenario-card.is-active {
+  border-color: var(--brand-blue);
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.14);
+}
+
+.scenario-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.scenario-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.scenario-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+/* 已选筛选快捷条 */
+.active-filters-bar {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -10px 0 18px;
+  padding: 10px 14px;
+  background: #ffffff;
+  border: 1px solid #d5e8f8;
+  border-radius: var(--radius-md);
+}
+
+.active-filters-bar.is-visible {
+  display: flex;
+}
+
+.active-filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-sky-soft);
+  color: var(--brand-blue-hover);
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: none;
+}
+
+.active-filter-tag:hover {
+  background: #bae6fd;
+}
+
+/* 视图切换（卡片 / 地图） */
+.view-mode-switch {
+  display: inline-flex;
+  background: var(--bg-subtle);
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-light);
+}
+
+.mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: var(--transition);
+}
+
+.mode-btn.is-active {
+  background: #ffffff;
+  color: var(--brand-blue);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 交互式城市遛娃地图 */
+.city-map-panel {
+  display: none;
+  margin-bottom: 24px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.city-map-panel.is-visible {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(290px, 0.85fr);
+}
+
+.map-canvas-wrap {
+  position: relative;
+  min-height: 460px;
+  background: radial-gradient(circle at 22% 18%, #ffffff 0%, #eaf6ff 48%, #d7f1fb 100%);
+  border-right: 1px solid var(--border-light);
+  overflow: hidden;
+}
+
+.map-topo-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.map-legend {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-light);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.map-dot-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.map-dot-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.map-pins-layer {
+  position: absolute;
+  inset: 44px 26px 28px 26px;
+}
+
+.map-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border: 2px solid #ffffff;
+  background: var(--brand-blue);
+  color: #ffffff;
+  border-radius: var(--radius-pill);
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(15, 52, 96, 0.18);
+  transition: transform 0.18s ease, z-index 0.18s ease, background 0.18s ease;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.map-pin.is-free {
+  background: var(--brand-mint);
+}
+
+.map-pin.is-indoor {
+  background: var(--brand-indigo);
+}
+
+.map-pin:hover,
+.map-pin.is-selected {
+  transform: translate(-50%, -108%) scale(1.08);
+  z-index: 12;
+  background: var(--brand-coral);
+  box-shadow: 0 10px 24px rgba(244, 63, 94, 0.34);
+}
+
+.map-pin-label {
+  max-width: 108px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-sidebar {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #ffffff;
+}
+
+.map-preview-cover {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+/* 已去过打卡徽章与探索度卡片 */
+.spot-visited-badge {
+  position: absolute;
+  top: 10px;
+  right: 52px;
+  background: rgba(5, 150, 105, 0.94);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
+}
+
+.progress-card {
+  background: linear-gradient(125deg, #ffffff 0%, #f0f9ff 65%, #ecfdf5 100%);
+  border: 1px solid #d5e9f7;
+  border-radius: var(--radius-lg);
+  padding: 18px 22px;
+  margin-bottom: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.progress-track {
+  width: 240px;
+  max-width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: #dceefa;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--brand-sky), var(--brand-mint-bright));
+  transition: width 0.4s ease;
+}
+
+/* 行前出门装备打包清单 */
+.packing-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.packing-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.packing-item:hover {
+  border-color: var(--brand-sky);
+  background: #f0f9ff;
+}
+
+.packing-item.is-checked {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+  text-decoration: line-through;
+}
+
+.packing-item input[type="checkbox"] {
+  accent-color: var(--brand-mint);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* 实景星级选择器 & 宝妈互助留言 */
+.star-picker {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.star-pick-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-page);
+  color: #94a3b8;
+  border-radius: 10px;
+  padding: 6px 11px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  transition: var(--transition);
+}
+
+.star-pick-btn.is-active {
+  background: var(--bg-coral-soft);
+  border-color: #fda4af;
+  color: var(--brand-coral);
+}
+
+.photo-comments-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-light);
+}
+
+.comment-item {
+  background: var(--bg-page);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.comment-item strong {
+  color: var(--brand-blue-hover);
+}
+
+.comment-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.comment-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  outline: none;
+}
+
+.comment-input:focus {
+  border-color: var(--brand-blue);
+}
+
+/* 多图灯箱左右切换 */
+.lightbox-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-primary);
+  font-size: 1.3rem;
+  display: none;
+  place-items: center;
+  box-shadow: var(--shadow-md);
+}
+
+.lightbox-nav.is-visible {
+  display: grid;
+}
+
+.lightbox-prev {
+  left: 20px;
+}
+
+.lightbox-next {
+  right: 20px;
+}
+
+.lightbox-counter {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.8);
+  color: #ffffff;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* 悬浮回顶按钮 */
+.back-to-top-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 26px;
+  z-index: 80;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #bae6fd;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--brand-blue);
+  font-size: 1.1rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-md);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: var(--transition);
+}
+
+.back-to-top-btn.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.back-to-top-btn:hover {
+  background: var(--brand-blue);
+  color: #ffffff;
+}
+
 /* 页脚 */
 .site-footer {
   border-top: 1px solid var(--border-light);
@@ -1675,6 +2139,20 @@ textarea.form-control {
   .spots-grid,
   .photo-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scenario-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .city-map-panel.is-visible {
+    grid-template-columns: 1fr;
+  }
+
+  .map-canvas-wrap {
+    min-height: 360px;
+    border-right: none;
+    border-bottom: 1px solid var(--border-light);
   }
 
   .hero-card {
@@ -1716,6 +2194,10 @@ textarea.form-control {
     display: none;
   }
 
+  .scenario-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .spots-grid,
   .photo-grid,
   .planner-grid,
@@ -1723,7 +2205,8 @@ textarea.form-control {
   .facility-grid,
   .form-grid,
   .city-grid,
-  .detail-photos-strip {
+  .detail-photos-strip,
+  .packing-list {
     grid-template-columns: 1fr;
   }
 
@@ -1746,6 +2229,6 @@ textarea.form-control {
   }
 
   .app-main {
-    padding: 16px 14px 60px;
+    padding: 16px 14px 68px;
   }
 }

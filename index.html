@@ -3,10 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0284c7" />
   <title>周末去哪里遛娃 · 城市亲子出游图鉴（深圳首发 · 多城可扩展）</title>
   <meta
     name="description"
-    content="周末去哪里遛娃：以深圳为首发城市并支持持续扩展多城市的亮色亲子出游检索图鉴。按娃的年龄、片区、室内外玩法与母婴设施精准筛选，支持收藏规划周末行程、生成分享卡发给宝爸宝妈，以及发布去玩的实景照片。"
+    content="周末去哪里遛娃：以深圳为首发城市并覆盖广州、上海、杭州、北京、成都且支持持续扩展的亮色亲子出游图鉴。按娃的年龄、天气场景、片区地图与母婴设施精准筛选，支持行前装备清单、保存规划周末行程、生成分享海报发给宝爸宝妈，以及发布现场实景照片。"
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%230ea5e9'/%3E%3Cstop offset='1' stop-color='%2310b981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M32 13L48 29L32 45L16 29Z' fill='%23ffffff'/%3E%3Cpath d='M32 45C32 51 37 53 41 55' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -62,7 +68,7 @@
         <div class="hero-copy">
           <h1 id="heroTitle" class="hero-title">深圳周末去哪里遛娃？</h1>
           <p id="heroSubtitle" class="hero-subtitle">
-            按娃的年龄、天气冷暖、片区和带娃设施 3 秒锁定好去处——清楚知道去哪玩、玩什么、几岁最合适，还能保存发给同城宝爸宝妈。
+            按娃的年龄、天气冷暖、片区地图和母婴设施 3 秒锁定好去处——清楚知道去哪玩、玩什么、几岁最合适，还能保存发给同城宝爸宝妈。
           </p>
 
           <div class="search-bar-wrap" role="search">
@@ -71,7 +77,7 @@
               id="searchInput"
               class="search-input"
               type="search"
-              placeholder="搜地点、片区或玩法：如 挖沙 / 免费 / 室内空调 / 地铁直达 / 恐龙..."
+              placeholder="按 / 快捷搜索地点、片区或玩法：挖沙 / 免费 / 室内空调 / 地铁 / 恐龙..."
               autocomplete="off"
             />
             <button id="clearSearchBtn" class="search-clear" type="button" aria-label="清空搜索">✕</button>
@@ -100,7 +106,7 @@
           </div>
         </div>
 
-        <div class="hero-visual-stack" aria-hidden="true">
+        <div id="heroVisualStack" class="hero-visual-stack" aria-label="本城精选实景预览">
           <div class="hero-photo-tile is-tall">
             <img src="assets/sz_bay_park.jpg" alt="深圳湾公园海滨亲子骑行草坪" />
             <span class="hero-photo-cap">🌊 深圳湾公园 · 全龄免费</span>
@@ -114,6 +120,11 @@
             <span class="hero-photo-cap">🏖️ 桔钓沙挖沙</span>
           </div>
         </div>
+      </div>
+
+      <!-- 6 大周末高频场景一键速配 -->
+      <div class="scenario-section" aria-label="周末场景一键速配">
+        <div id="scenarioGrid" class="scenario-grid"></div>
       </div>
 
       <!-- 多维筛选器 -->
@@ -136,11 +147,18 @@
         </div>
       </div>
 
+      <!-- 当前已激活筛选条（支持单项一键移除） -->
+      <div id="activeFiltersBar" class="active-filters-bar" aria-label="当前生效的筛选条件"></div>
+
       <!-- 结果工具栏 -->
       <div class="results-toolbar">
         <div id="resultsSummary" class="results-summary"></div>
         <div class="toolbar-right">
-          <button id="resetFiltersBtn" class="btn btn-ghost btn-sm" type="button">↺ 重置筛选</button>
+          <div class="view-mode-switch" role="group" aria-label="展示模式切换">
+            <button id="modeCardsBtn" class="mode-btn is-active" type="button">📋 卡片列表</button>
+            <button id="modeMapBtn" class="mode-btn" type="button">🗺️ 城市地图</button>
+          </div>
+          <button id="resetFiltersBtn" class="btn btn-ghost btn-sm" type="button">↺ 重置</button>
           <select id="sortSelect" class="sort-select" aria-label="排序方式">
             <option value="rating">好评优先</option>
             <option value="free">免费优先</option>
@@ -150,7 +168,28 @@
         </div>
       </div>
 
-      <!-- 地点列表 -->
+      <!-- 交互式城市地图视图 -->
+      <div id="cityMapPanel" class="city-map-panel" aria-label="城市遛娃地图分布">
+        <div class="map-canvas-wrap">
+          <svg class="map-topo-svg" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,360 Q180,310 360,365 T800,340 L800,500 L0,500 Z" fill="rgba(14,165,233,0.12)" />
+            <path d="M0,415 Q240,380 490,425 T800,400 L800,500 L0,500 Z" fill="rgba(2,132,199,0.10)" />
+            <circle cx="140" cy="120" r="110" fill="rgba(16,185,129,0.08)" />
+            <circle cx="660" cy="140" r="130" fill="rgba(14,165,233,0.08)" />
+            <path d="M80,240 Q320,170 560,220 T760,180" fill="none" stroke="rgba(2,132,199,0.18)" stroke-width="2" stroke-dasharray="6 6" />
+          </svg>
+          <div class="map-legend">
+            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-mint);"></span>免费遛娃</span>
+            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-indigo);"></span>室内空调</span>
+            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-blue);"></span>其他玩法</span>
+            <span class="map-dot-key"><span class="map-dot-swatch" style="background:var(--brand-coral);"></span>当前选中</span>
+          </div>
+          <div id="mapPinsLayer" class="map-pins-layer"></div>
+        </div>
+        <aside id="mapSidebar" class="map-sidebar"></aside>
+      </div>
+
+      <!-- 地点卡片网格 -->
       <div id="spotsGrid" class="spots-grid"></div>
     </section>
 
@@ -159,7 +198,7 @@
       <div class="section-banner">
         <div>
           <h2>📸 宝爸宝妈去玩的实景照片墙</h2>
-          <p>真实实拍不踩坑！看看大家本周末刚拍的现场人流、树荫与玩法，也欢迎晒出你带娃打卡的实景照片。</p>
+          <p>真实实拍不踩坑！看看大家本周末刚拍的现场人流与玩法，支持晒图、互助留言追问，还能一键生成拍立得打卡海报分享！</p>
         </div>
         <button id="bannerUploadPhotoBtn" class="btn btn-mint" type="button">
           📷 发布我的遛娃实景照
@@ -179,7 +218,7 @@
       <div class="section-banner">
         <div>
           <h2>❤️ 我的周末遛娃清单 & 分享给宝爸宝妈</h2>
-          <p>把心仪的遛娃地安排进周六/周日行程，一键生成高清安利海报图或微信群分享链接，约上闺蜜和爸妈团一起出发！</p>
+          <p>把心仪的遛娃地安排进周六/周日行程，点亮带娃去过的足迹，一键生成高清海报或微信群直达链接约上爸妈团一起出发！</p>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button id="generateSavedPosterBtn" class="btn btn-primary" type="button">
@@ -188,6 +227,26 @@
           <button id="copySavedWechatBtn" class="btn btn-soft" type="button">
             📋 复制微信群安利文案
           </button>
+        </div>
+      </div>
+
+      <!-- 城市遛娃探索度 & 本地数据备份 -->
+      <div id="footprintProgressCard" class="progress-card">
+        <div>
+          <div style="font-weight:800; font-size:1rem; color:var(--text-primary);">
+            🏆 <span id="progressCityName">深圳</span>亲子探索足迹：<span id="visitedCountText" style="color:var(--brand-mint);">0 / 24</span>
+          </div>
+          <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">
+            在任意地点攻略页点「✅ 带娃去过啦」，记录你们的周末成长地图
+          </div>
+          <div class="progress-track">
+            <div id="progressBarFill" class="progress-fill" style="width:0%;"></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="exportBackupBtn" class="btn btn-outline btn-sm" type="button">💾 导出数据备份</button>
+          <button id="importBackupBtn" class="btn btn-outline btn-sm" type="button">📂 导入备份</button>
+          <input id="importBackupFile" type="file" accept="application/json" hidden />
         </div>
       </div>
 
@@ -220,7 +279,7 @@
   </main>
 
   <footer class="site-footer">
-    周末去哪里遛娃 · 以深圳为首发城市，架构支持多城市持续扩展 · 收藏与实景照片均在本地浏览器安全持久保存
+    周末去哪里遛娃 v2.0 · 深圳首发 + 6 城 51 处精选且支持无限扩展新城市 · 收藏、装备清单与实景照片均在本地浏览器安全持久保存
   </footer>
 
   <!-- ==================== 弹窗：地点详情 ==================== -->
@@ -277,8 +336,17 @@
               <select id="photoCrowdSelect" class="form-control">
                 <option value="宽松舒适">🟢 宽松舒适（不排队）</option>
                 <option value="适中" selected>🔵 适中（正常周末）</option>
-                <option value="较热闹">🟠 较热闹（建议早点去）</option>
+                <option value="较热闹">🔴 较热闹（建议早点去）</option>
               </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">实测推荐星级</label>
+            <div id="photoStarPicker" class="star-picker" role="radiogroup" aria-label="推荐星级">
+              <button class="star-pick-btn" data-star="3" type="button">★★★ 还行</button>
+              <button class="star-pick-btn" data-star="4" type="button">★★★★ 推荐</button>
+              <button class="star-pick-btn is-active" data-star="5" type="button">★★★★★ 强烈安利</button>
             </div>
           </div>
 
@@ -310,7 +378,7 @@
       </div>
       <div class="modal-body">
         <p style="margin:0 0 14px; font-size:0.88rem; color:var(--text-secondary);">
-          当前以<strong>深圳</strong>作为首个深度精选城市（含 24 处实测遛娃地），你可以随时激活其他预设城市或自定义添加新城市，打造专属多城遛娃地图。
+          以<strong>深圳（24 处）</strong>为深度首发城市，同时已上线广州、上海、杭州、北京、成都精选点位，并支持随时新增任意新城市。
         </p>
         <div id="cityGrid" class="city-grid"></div>
 
@@ -358,7 +426,7 @@
               <label class="form-label" for="spotCategorySelect">玩法分类</label>
               <select id="spotCategorySelect" class="form-control">
                 <option value="park">🌿 公园草坪</option>
-                <option value="beach">🏖️ 海边玩沙</option>
+                <option value="beach">🏖️ 海边玩水</option>
                 <option value="science">🔭 科博研学</option>
                 <option value="indoor">❄️ 室内空调</option>
                 <option value="playground">🎠 儿童乐园</option>
@@ -420,7 +488,8 @@
         <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
           <a id="downloadPosterLink" class="btn btn-primary" download="weekend-kids-guide.png">⬇️ 保存高清海报 PNG</a>
           <button id="copyShareTextBtn" class="btn btn-mint" type="button">📋 复制微信安利文案</button>
-          <button id="copyShareUrlBtn" class="btn btn-soft" type="button">🔗 复制直达分享链接</button>
+          <button id="copyShareUrlBtn" class="btn btn-soft" type="button">🔗 复制直达链接</button>
+          <button id="nativeShareBtn" class="btn btn-outline" style="display:none;" type="button">📱 调用手机系统分享</button>
         </div>
       </div>
     </div>
@@ -463,11 +532,17 @@
     </div>
   </div>
 
-  <!-- 大图灯箱 -->
+  <!-- 多图灯箱 -->
   <div id="lightbox" class="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="实景大图预览">
     <button id="lightboxClose" class="lightbox-close" type="button" aria-label="关闭大图">✕</button>
+    <button id="lightboxPrev" class="lightbox-nav lightbox-prev" type="button" aria-label="上一张">‹</button>
     <img id="lightboxImg" class="lightbox-img" alt="实景放大预览" />
+    <button id="lightboxNext" class="lightbox-nav lightbox-next" type="button" aria-label="下一张">›</button>
+    <div id="lightboxCounter" class="lightbox-counter">1 / 1</div>
   </div>
+
+  <!-- 悬浮回顶 -->
+  <button id="backToTopBtn" class="back-to-top-btn" type="button" aria-label="回到顶部" title="回到顶部">↑</button>
 
   <!-- Toast 容器 -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>

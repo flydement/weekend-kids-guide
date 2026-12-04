@@ -1,6 +1,6 @@
 /**
- * 本地持久化与图片存储引擎
- * - localStorage: 收藏夹、周末行程、点赞状态、自定义城市、自定义地点
+ * 本地持久化与图片存储引擎（v2.0）
+ * - localStorage: 收藏夹、已去过足迹、行前打包勾选、实景留言、周末行程、点赞、自定义城市与地点
  * - IndexedDB: 用户发布的实景照片帖（支持多图高清压缩保存，突破 localStorage 5MB 限制）
  */
 
@@ -12,6 +12,9 @@ const STORE_PHOTOS = 'user_photos';
 const DEFAULT_STATE = {
   currentCityId: 'shenzhen',
   savedSpotIds: ['sz-bay-park', 'sz-happy-harbor'],
+  visitedSpotIds: ['sz-bay-park'],
+  packingChecks: {},
+  photoComments: {},
   weekendPlan: {
     saturday: ['sz-bay-park'],
     sunday: ['sz-science-new'],
@@ -19,7 +22,7 @@ const DEFAULT_STATE = {
   likedPhotoIds: [],
   customCities: [],
   customSpots: [],
-  activatedCityIds: ['shenzhen'],
+  activatedCityIds: ['shenzhen', 'guangzhou', 'shanghai', 'hangzhou', 'beijing', 'chengdu'],
 };
 
 export function loadState() {
@@ -35,12 +38,15 @@ export function loadState() {
         sunday: Array.isArray(parsed?.weekendPlan?.sunday) ? parsed.weekendPlan.sunday : [],
       },
       savedSpotIds: Array.isArray(parsed?.savedSpotIds) ? parsed.savedSpotIds : [],
+      visitedSpotIds: Array.isArray(parsed?.visitedSpotIds) ? parsed.visitedSpotIds : [],
+      packingChecks: parsed?.packingChecks && typeof parsed.packingChecks === 'object' ? parsed.packingChecks : {},
+      photoComments: parsed?.photoComments && typeof parsed.photoComments === 'object' ? parsed.photoComments : {},
       likedPhotoIds: Array.isArray(parsed?.likedPhotoIds) ? parsed.likedPhotoIds : [],
       customCities: Array.isArray(parsed?.customCities) ? parsed.customCities : [],
       customSpots: Array.isArray(parsed?.customSpots) ? parsed.customSpots : [],
       activatedCityIds: Array.isArray(parsed?.activatedCityIds)
-        ? Array.from(new Set(['shenzhen', ...parsed.activatedCityIds]))
-        : ['shenzhen'],
+        ? Array.from(new Set([...DEFAULT_STATE.activatedCityIds, ...parsed.activatedCityIds]))
+        : [...DEFAULT_STATE.activatedCityIds],
     };
   } catch {
     return structuredClone(DEFAULT_STATE);
@@ -181,4 +187,40 @@ export function buildShareUrl({ spotId, spotIds, cityId }) {
     url.searchParams.set('list', spotIds.slice(0, 12).join(','));
   }
   return url.toString();
+}
+
+/**
+ * 导出用户本地遛娃档案 JSON（收藏、足迹、行程、自定义城市与地点）
+ */
+export function exportBackupJson(state) {
+  const payload = {
+    app: 'weekend-kids-guide',
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    data: state,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * 解析并合并导入的 JSON 备份
+ */
+export function parseBackupJson(rawText) {
+  const parsed = JSON.parse(rawText);
+  const src = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+  if (!src || typeof src !== 'object') {
+    throw new Error('备份文件格式不正确');
+  }
+  return {
+    ...structuredClone(DEFAULT_STATE),
+    ...src,
+    weekendPlan: {
+      saturday: Array.isArray(src?.weekendPlan?.saturday) ? src.weekendPlan.saturday : [],
+      sunday: Array.isArray(src?.weekendPlan?.sunday) ? src.weekendPlan.sunday : [],
+    },
+    savedSpotIds: Array.isArray(src?.savedSpotIds) ? src.savedSpotIds : [],
+    visitedSpotIds: Array.isArray(src?.visitedSpotIds) ? src.visitedSpotIds : [],
+    customCities: Array.isArray(src?.customCities) ? src.customCities : [],
+    customSpots: Array.isArray(src?.customSpots) ? src.customSpots : [],
+  };
 }
