@@ -67,6 +67,8 @@ const filters = {
   category: 'all',
   district: 'all',
   amenities: new Set(),
+  unvisitedOnly: false,
+  hideWarned: false,
   sort: 'rating',
 };
 
@@ -660,6 +662,24 @@ function renderActiveFiltersBar() {
     const meta = AMENITY_TAGS.find((t) => t.id === am);
     tags.push({ label: `${meta ? meta.label : am}`, clear: `amenity:${am}` });
   }
+  if (filters.unvisitedOnly) {
+    tags.push({ label: '🆕 仅看未去过', clear: 'unvisited' });
+  }
+  if (filters.hideWarned) {
+    tags.push({ label: '🛡️ 避开避雷点', clear: 'safeOnly' });
+  }
+
+  // 同步工具栏快捷开关视觉状态
+  const unvisitedBtn = document.getElementById('toggleUnvisitedBtn');
+  if (unvisitedBtn) {
+    unvisitedBtn.classList.toggle('is-active', filters.unvisitedOnly);
+    unvisitedBtn.setAttribute('aria-pressed', String(filters.unvisitedOnly));
+  }
+  const safeBtn = document.getElementById('toggleSafeOnlyBtn');
+  if (safeBtn) {
+    safeBtn.classList.toggle('is-safe-active', filters.hideWarned);
+    safeBtn.setAttribute('aria-pressed', String(filters.hideWarned));
+  }
 
   // 同步更新移动端筛选折起徽章数字
   const badge = document.getElementById('mobileFilterBadge');
@@ -733,6 +753,13 @@ function getFilteredSpots() {
       } else if (!(spot.amenities || []).includes(reqAmenity)) {
         return false;
       }
+    }
+    if (filters.unvisitedOnly && (state.visitedSpotIds || []).includes(spot.id)) {
+      return false;
+    }
+    if (filters.hideWarned) {
+      const hasWarn = getPhotosForSpot(spot.id).some((p) => (Number(p.rating) || 5) <= 2);
+      if (hasWarn) return false;
     }
     if (kw) {
       const haystack = [
@@ -988,14 +1015,15 @@ function renderCityMap(spots) {
   const visibleLabelIds = new Set();
   const placedBoxes = [];
 
-  // 先为当前选中地标择优确定上下方向（底部沿海点位自动向下方空旷水域展开，不压盖上方相邻点）
+  // 先为当前选中地标择优确定上下方向（底部贴边点位自动向上翻转，避免贴近画布底边）
   const selectedItem = positioned.find((item) => item.spot.id === selectedMapSpotId);
   if (selectedItem) {
     const aboveBox = buildTooltipBox(selectedItem, false, true);
     const belowBox = buildTooltipBox(selectedItem, true, true);
     const aboveHits = countPinHits(selectedItem.spot.id, aboveBox);
     const belowHits = countPinHits(selectedItem.spot.id, belowBox);
-    const preferBottom = selectedItem.y < 22 || belowHits < aboveHits;
+    const belowFits = belowBox.y2 <= canvasH + 4;
+    const preferBottom = selectedItem.y < 22 || (belowFits && belowHits < aboveHits);
     if (preferBottom) pinTipBottomIds.add(selectedItem.spot.id);
     if (mapShowAllLabels) {
       visibleLabelIds.add(selectedItem.spot.id);
@@ -1011,7 +1039,8 @@ function renderCityMap(spots) {
     const belowBox = buildTooltipBox(item, true, false);
     const aboveHits = countPinHits(item.spot.id, aboveBox);
     const belowHits = countPinHits(item.spot.id, belowBox);
-    const defaultBottom = item.y < 22 || belowHits < aboveHits;
+    const belowFits = belowBox.y2 <= canvasH + 4;
+    const defaultBottom = item.y < 22 || (belowFits && belowHits < aboveHits);
     if (defaultBottom) pinTipBottomIds.add(item.spot.id);
 
     if (mapShowAllLabels) {
@@ -1261,10 +1290,46 @@ function renderSpotCardHtml(spot, showCityTag = false) {
   `;
 }
 
+function getCrossCitySearchMatches(keyword, excludeCityId, limit = 8) {
+  const kw = String(keyword || '').trim().toLowerCase();
+  if (!kw) return [];
+  const allCitiesMap = new Map(getAllCities().map((c) => [c.id, c.name]));
+  return getAllSpots()
+    .filter((spot) => {
+      if (spot.cityId === excludeCityId) return false;
+      const cityName = allCitiesMap.get(spot.cityId) || '';
+      const haystack = [
+        cityName,
+        spot.name,
+        spot.district,
+        spot.summary,
+        spot.ageLabel,
+        spot.priceText,
+        spot.transport,
+        spot.tips,
+        ...(spot.highlights || []),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(kw);
+    })
+    .sort((a, b) => (b.rating || 4.8) - (a.rating || 4.8))
+    .slice(0, limit);
+}
+
+function jumpToCrossCitySpot(cityId, spotId) {
+  selectCity(cityId);
+  if (spotId) {
+    openSpotDetail(spotId, false);
+  }
+}
+
 function renderExploreResults() {
   const city = getCurrentCity();
   const list = getFilteredSpots();
   const totalInCity = getCitySpots(city.id).length;
+  const kw = filters.keyword.trim();
+  const crossMatches = kw ? getCrossCitySearchMatches(kw, city.id, 8) : [];
 
   document.getElementById('resultsSummary').innerHTML =
     `在 <strong>${escapeHtml(city.name)}</strong> 找到 <strong>${list.length}</strong> 处适合遛娃的地方（本城共收录 ${totalInCity} 处）`;
@@ -1273,6 +1338,12 @@ function renderExploreResults() {
 
   const grid = document.getElementById('spotsGrid');
   const pager = document.getElementById('spotsPaginationBar');
+  const crossBanner = document.getElementById('crossCitySearchBanner');
+  if (crossBanner) {
+    crossBanner.hidden = true;
+    crossBanner.innerHTML = '';
+  }
+
   if (list.length === 0) {
     if (pager) {
       pager.hidden = true;
@@ -1292,6 +1363,40 @@ function renderExploreResults() {
       `;
       document.getElementById('emptyAddSpotBtn')?.addEventListener('click', openAddSpotModal);
       document.getElementById('emptyBackSzBtn')?.addEventListener('click', () => selectCity('shenzhen'));
+    } else if (crossMatches.length > 0) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1;">
+          <div class="empty-icon">🌍</div>
+          <h3 class="empty-title">${escapeHtml(city.name)}暂未找到「${escapeHtml(kw)}」，但其他城市有 ${crossMatches.length} 处匹配！</h3>
+          <p class="empty-desc">点击下方卡片即可一键切换城市并打开详细攻略：</p>
+          <div class="cross-city-empty-grid">
+            ${crossMatches
+              .map((s) => {
+                const cName = getCityNameById(s.cityId);
+                return `
+                  <button class="cross-city-empty-card" data-cross-city-jump="${escapeHtml(s.cityId)}" data-cross-spot-id="${escapeHtml(s.id)}" type="button">
+                    <div class="cross-city-empty-top">
+                      <span class="cross-city-pill-city">📍 ${escapeHtml(cName)} · ${escapeHtml(s.district)}</span>
+                      <span style="font-weight:800; color:var(--brand-mint);">★ ${(s.rating || 4.8).toFixed(1)}</span>
+                    </div>
+                    <div class="cross-city-empty-name">${escapeHtml(s.name)}</div>
+                    <div class="cross-city-empty-meta">
+                      <span>${escapeHtml(getShortPrice(s))}</span>
+                      <span style="color:var(--brand-blue-hover); font-weight:700;">切城查看 →</span>
+                    </div>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button id="emptyResetBtn" class="btn btn-outline" type="button">↺ 清空搜索查看${escapeHtml(city.name)}全部</button>
+            <button id="emptyAddCustomBtn" class="btn btn-soft" type="button">➕ 在${escapeHtml(city.name)}补充新地点</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('emptyResetBtn')?.addEventListener('click', resetFilters);
+      document.getElementById('emptyAddCustomBtn')?.addEventListener('click', openAddSpotModal);
     } else {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
@@ -1338,6 +1443,30 @@ function renderExploreResults() {
       pager.innerHTML = '';
     }
   }
+
+  if (crossBanner && crossMatches.length > 0) {
+    crossBanner.hidden = false;
+    crossBanner.innerHTML = `
+      <div class="cross-city-banner-head">
+        <span>🌍 其他城市也有 ${crossMatches.length} 处包含「${escapeHtml(kw)}」的遛娃好去处</span>
+        <span style="font-size:0.76rem; color:var(--text-muted); font-weight:600;">点击一键切城查看</span>
+      </div>
+      <div class="cross-city-pills">
+        ${crossMatches
+          .map((s) => {
+            const cName = getCityNameById(s.cityId);
+            return `
+              <button class="cross-city-pill" data-cross-city-jump="${escapeHtml(s.cityId)}" data-cross-spot-id="${escapeHtml(s.id)}" type="button">
+                <span class="cross-city-pill-city">${escapeHtml(cName)}</span>
+                <span>${escapeHtml(getShortName(s.name))}</span>
+                <span style="color:var(--brand-blue-hover);">→</span>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
 }
 
 function resetFilters() {
@@ -1348,6 +1477,8 @@ function resetFilters() {
   filters.category = 'all';
   filters.district = 'all';
   filters.amenities.clear();
+  filters.unvisitedOnly = false;
+  filters.hideWarned = false;
   filters.sort = 'rating';
   document.getElementById('searchInput').value = '';
   document.getElementById('clearSearchBtn').classList.remove('is-visible');
@@ -2016,6 +2147,99 @@ function getMergedWeekendPackingItems() {
   return items;
 }
 
+function calcDayRouteKm(spots) {
+  const valid = spots.filter(
+    (s) => Array.isArray(s.coords) && s.coords.length === 2 && Number.isFinite(s.coords[0]) && Number.isFinite(s.coords[1])
+  );
+  if (valid.length < 2) return null;
+  let total = 0;
+  for (let i = 1; i < valid.length; i++) {
+    total += calcDistanceKm(valid[i - 1].coords[0], valid[i - 1].coords[1], valid[i].coords[0], valid[i].coords[1]);
+  }
+  return total;
+}
+
+function escapeIcsText(str) {
+  return String(str || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+function exportWeekendPlanIcs() {
+  const satSpots = (state.weekendPlan.saturday || []).map(getSpotById).filter(Boolean);
+  const sunSpots = (state.weekendPlan.sunday || []).map(getSpotById).filter(Boolean);
+  if (satSpots.length === 0 && sunSpots.length === 0) {
+    showToast('请先安排至少 1 处周六或周日行程再导出日历哦 📅');
+    return;
+  }
+
+  const now = new Date();
+  const dayOfWeek = now.getDay(); // 0=Sun, 6=Sat
+  const daysUntilSat = dayOfWeek === 6 ? 0 : (6 - dayOfWeek + 7) % 7;
+  const satDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilSat);
+  const sunDate = new Date(satDate.getFullYear(), satDate.getMonth(), satDate.getDate() + 1);
+
+  const fmtDate = (d) =>
+    `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const packingItems = getMergedWeekendPackingItems();
+
+  const buildEvent = (dateObj, dayTitle, spots, uidSuffix) => {
+    if (!spots.length) return '';
+    const dateStr = fmtDate(dateObj);
+    const summary = `🪁 ${dayTitle}遛娃：${spots.map((s) => getShortName(s.name)).join(' → ')}`;
+    const firstCity = getCityNameById(spots[0].cityId);
+    const location = `${firstCity} ${spots[0].district} ${spots[0].name}`;
+    const lines = [
+      `【${dayTitle}亲子行程】`,
+      ...spots.map((s, idx) => {
+        const note = state.planNotes?.[s.id] ? `（备注：${state.planNotes[s.id]}）` : '';
+        return `${idx + 1}. ${s.name} · ${s.district} · ${getShortPrice(s)}${note}\n   交通：${s.transport || '导航直达'}`;
+      }),
+    ];
+    if (packingItems.length) {
+      lines.push('', `【行前必带装备】${packingItems.slice(0, 10).join('、')}`);
+    }
+    return [
+      'BEGIN:VEVENT',
+      `UID:weekend-kids-${dateStr}-${uidSuffix}@weekend-kids-guide`,
+      `DTSTAMP:${dtStamp}`,
+      `DTSTART:${dateStr}T093000`,
+      `DTEND:${dateStr}T170000`,
+      `SUMMARY:${escapeIcsText(summary)}`,
+      `LOCATION:${escapeIcsText(location)}`,
+      `DESCRIPTION:${escapeIcsText(lines.join('\n'))}`,
+      'END:VEVENT',
+    ].join('\r\n');
+  };
+
+  const events = [
+    buildEvent(satDate, '周六', satSpots, 'sat'),
+    buildEvent(sunDate, '周日', sunSpots, 'sun'),
+  ].filter(Boolean);
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Weekend Kids Guide//v4.1//ZH',
+    'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:周末遛娃行程单',
+    ...events,
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `周末遛娃行程-${fmtDate(satDate)}.ics`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('已导出本周末日历文件（.ics），打开即可导入手机/电脑日历 📅');
+}
+
 function renderSavedView() {
   const city = getCurrentCity();
   const citySpots = getCitySpots(city.id);
@@ -2031,13 +2255,28 @@ function renderSavedView() {
   const summaryEl = document.getElementById('weekendPlanSummary');
   if (satSpots.length + sunSpots.length > 0) {
     const freeCount = [...satSpots, ...sunSpots].filter((s) => s.priceLevel === 'free').length;
-    summaryEl.textContent = `已安排周六 ${satSpots.length} 处、周日 ${sunSpots.length} 处（其中免费点位 ${freeCount} 处）· 支持排序、写备注与一键导航`;
+    summaryEl.textContent = `已安排周六 ${satSpots.length} 处、周日 ${sunSpots.length} 处（其中免费点位 ${freeCount} 处）· 支持排序、写备注、导出日历与一键导航`;
   } else {
     summaryEl.textContent = '还没排班？点击右侧「✨ 一键智能排周末」秒生成两天松弛方案';
   }
 
-  const renderDayList = (day, spots, containerId, countId) => {
+  const renderDayList = (day, spots, containerId, countId, routeBadgeId) => {
     document.getElementById(countId).textContent = `${spots.length} 处`;
+    const routeBadge = document.getElementById(routeBadgeId);
+    if (routeBadge) {
+      const routeKm = calcDayRouteKm(spots);
+      if (routeKm != null) {
+        const isSmooth = routeKm <= 8;
+        routeBadge.hidden = false;
+        routeBadge.className = `plan-route-badge ${isSmooth ? 'is-smooth' : 'is-far'}`;
+        routeBadge.textContent = isSmooth
+          ? `🚗 约 ${routeKm.toFixed(1)} km · 顺路`
+          : `🚗 跨区约 ${routeKm.toFixed(1)} km`;
+      } else {
+        routeBadge.hidden = true;
+        routeBadge.textContent = '';
+      }
+    }
     const el = document.getElementById(containerId);
     if (spots.length === 0) {
       el.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem; padding:12px 0;">暂未安排，点开任意地点攻略或点击上方「✨ 一键智能排周末」即可快速排班。</div>`;
@@ -2081,8 +2320,8 @@ function renderSavedView() {
       .join('');
   };
 
-  renderDayList('saturday', satSpots, 'saturdayPlanList', 'satCount');
-  renderDayList('sunday', sunSpots, 'sundayPlanList', 'sunCount');
+  renderDayList('saturday', satSpots, 'saturdayPlanList', 'satCount', 'satRouteBadge');
+  renderDayList('sunday', sunSpots, 'sundayPlanList', 'sunCount', 'sunRouteBadge');
 
   // 渲染本周行程自动合并行前装备总清单
   const mergedItems = getMergedWeekendPackingItems();
@@ -2994,6 +3233,8 @@ function bindEvents() {
     } else if (target === 'age') filters.age = 'all';
     else if (target === 'category') filters.category = 'all';
     else if (target === 'district') filters.district = 'all';
+    else if (target === 'unvisited') filters.unvisitedOnly = false;
+    else if (target === 'safeOnly') filters.hideWarned = false;
     else if (target.startsWith('amenity:')) {
       filters.amenities.delete(target.replace('amenity:', ''));
     }
@@ -3001,6 +3242,32 @@ function bindEvents() {
     renderFilterControls();
     renderExploreResults();
   });
+
+  // 工具栏快捷开关：仅看未去过 / 避开避雷点
+  document.getElementById('toggleUnvisitedBtn')?.addEventListener('click', () => {
+    spotsVisibleLimit = 12;
+    filters.unvisitedOnly = !filters.unvisitedOnly;
+    renderActiveFiltersBar();
+    renderExploreResults();
+    showToast(filters.unvisitedOnly ? '已开启：仅显示未去过的地点 🆕' : '已显示全部地点（含已去过）');
+  });
+
+  document.getElementById('toggleSafeOnlyBtn')?.addEventListener('click', () => {
+    spotsVisibleLimit = 12;
+    filters.hideWarned = !filters.hideWarned;
+    renderActiveFiltersBar();
+    renderExploreResults();
+    showToast(filters.hideWarned ? '已开启：自动过滤含 1-2★ 避雷提醒的地点 🛡️' : '已恢复显示全部口碑地点');
+  });
+
+  // 跨城搜索结果一键切城查看
+  const handleCrossCityJump = (e) => {
+    const btn = e.target.closest('[data-cross-city-jump]');
+    if (!btn) return;
+    jumpToCrossCitySpot(btn.dataset.crossCityJump, btn.dataset.crossSpotId);
+  };
+  document.getElementById('spotsGrid')?.addEventListener('click', handleCrossCityJump);
+  document.getElementById('crossCitySearchBanner')?.addEventListener('click', handleCrossCityJump);
 
   document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
   document.getElementById('sortSelect').addEventListener('change', (e) => {
@@ -3030,7 +3297,7 @@ function bindEvents() {
     showToast('已清空对比栏');
   });
 
-  // 遛娃清单：范围切换、智能排周末、清空排班、装备总清单复制与重置
+  // 遛娃清单：范围切换、智能排周末、导出日历、清空排班、装备总清单复制与重置
   document.getElementById('savedScopeCityBtn')?.addEventListener('click', () => {
     savedScope = 'city';
     renderSavedView();
@@ -3040,6 +3307,7 @@ function bindEvents() {
     renderSavedView();
   });
   document.getElementById('autoPlanWeekendBtn')?.addEventListener('click', autoPlanWeekendForCurrentCity);
+  document.getElementById('exportWeekendIcsBtn')?.addEventListener('click', exportWeekendPlanIcs);
   document.getElementById('clearWeekendPlanBtn')?.addEventListener('click', () => {
     state.weekendPlan = { saturday: [], sunday: [] };
     saveState(state);
@@ -3713,6 +3981,10 @@ async function init() {
   renderFilterControls();
   renderExploreResults();
   renderCompareTray();
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 
 init();
