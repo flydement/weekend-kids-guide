@@ -244,7 +244,7 @@ export function buildShareUrl({ spotId, spotIds, satIds, sunIds, cityId }) {
 export function exportBackupJson(state) {
   const payload = {
     app: 'weekend-kids-guide',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     data: state,
   };
@@ -252,7 +252,7 @@ export function exportBackupJson(state) {
 }
 
 /**
- * 解析并安全恢复导入的 JSON 备份（兼容 v2 / v3）
+ * 解析并安全恢复导入的 JSON 备份（兼容 v2 / v3 / v4）
  */
 export function parseBackupJson(rawText) {
   const parsed = JSON.parse(rawText);

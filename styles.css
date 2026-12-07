@@ -659,7 +659,8 @@ button {
 .toolbar-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .sort-select {
@@ -3479,6 +3480,200 @@ body.has-compare-tray .site-footer {
     width: 21px;
     height: 21px;
     font-size: 0.64rem;
+  }
+}
+
+/* ==================== v4.1 快捷筛选开关、跨城搜索与行程顺路距离 ==================== */
+.toolbar-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-light);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.toolbar-toggle-btn:hover {
+  border-color: var(--brand-blue);
+  color: var(--brand-blue-hover);
+  background: var(--bg-sky-soft);
+}
+
+.toolbar-toggle-btn.is-active {
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22);
+}
+
+.toolbar-toggle-btn.is-safe-active {
+  background: var(--brand-mint);
+  border-color: var(--brand-mint);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.22);
+}
+
+.cross-city-banner {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%);
+  border: 1.5px solid #bae6fd;
+}
+
+.cross-city-banner[hidden] {
+  display: none;
+}
+
+.cross-city-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--brand-blue-hover);
+}
+
+.cross-city-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cross-city-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #bae6fd;
+  background: #ffffff;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.cross-city-pill:hover {
+  border-color: var(--brand-blue);
+  background: var(--bg-sky-soft);
+  color: var(--brand-blue-hover);
+  transform: translateY(-1px);
+}
+
+.cross-city-pill-city {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-sky-soft);
+  color: var(--brand-blue-hover);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.cross-city-empty-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  margin: 16px 0 18px;
+  text-align: left;
+}
+
+.cross-city-empty-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1.5px solid #e0f2fe;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: left;
+}
+
+.cross-city-empty-card:hover {
+  border-color: var(--brand-blue);
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.12);
+  transform: translateY(-2px);
+}
+
+.cross-city-empty-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+
+.cross-city-empty-name {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.cross-city-empty-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.planner-day-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plan-route-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.plan-route-badge[hidden] {
+  display: none;
+}
+
+.plan-route-badge.is-smooth {
+  background: var(--bg-mint-soft);
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.plan-route-badge.is-far {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+}
+
+@media (max-width: 640px) {
+  .toolbar-toggle-btn {
+    padding: 5px 9px;
+    font-size: 0.76rem;
+  }
+
+  .cross-city-empty-grid {
+    grid-template-columns: 1fr;
   }
 }
 
