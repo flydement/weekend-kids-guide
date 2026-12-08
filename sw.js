@@ -1,9 +1,9 @@
 /**
- * 周末去哪里遛娃 PWA Service Worker (v4.1)
+ * 周末去哪里遛娃 PWA Service Worker (v4.2)
  * - HTML / JS / CSS / JSON：Network-First（联网优先拿最新，离线自动回退缓存）
  * - 本地图片资源（assets/）：Cache-First（秒开并支持地下车库/郊野公园弱网浏览）
  */
-const CACHE_NAME = 'weekend-kids-guide-v4.1';
+const CACHE_NAME = 'weekend-kids-guide-v4.2';
 const APP_SHELL = [
   './',
   './index.html',

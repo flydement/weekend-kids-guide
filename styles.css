@@ -2033,6 +2033,21 @@ textarea.form-control {
   background: radial-gradient(circle at 22% 18%, #ffffff 0%, #eaf6ff 48%, #d7f1fb 100%);
   border-right: 1px solid var(--border-light);
   overflow: hidden;
+  touch-action: pan-y;
+}
+
+.map-canvas-wrap.is-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.map-canvas-wrap.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.map-stage.is-dragging {
+  transition: none;
 }
 
 .map-topo-svg {
@@ -3491,7 +3506,7 @@ body.has-compare-tray .site-footer {
   padding: 6px 11px;
   border-radius: 999px;
   border: 1.5px solid var(--border-light);
-  background: var(--bg-card);
+  background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 0.8rem;
   font-weight: 700;
@@ -3674,6 +3689,28 @@ body.has-compare-tray .site-footer {
 
   .cross-city-empty-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== 键盘无障碍焦点与动效降级 ==================== */
+:where(button, a, select, input, textarea, [tabindex]):focus-visible {
+  outline: 2.5px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+
+.search-input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
