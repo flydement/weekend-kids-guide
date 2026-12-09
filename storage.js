@@ -46,18 +46,36 @@ const DEFAULT_STATE = {
   activatedCityIds: [...BUILTIN_CITY_IDS],
 };
 
+function dedupeStringIds(arr, limit = Infinity) {
+  if (!Array.isArray(arr)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of arr) {
+    if (typeof item === 'string' && item && !seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
 function sanitizeState(src) {
   const base = structuredClone(DEFAULT_STATE);
   if (!src || typeof src !== 'object') return base;
   return {
     ...base,
     ...src,
+    currentCityId:
+      typeof src?.currentCityId === 'string' && src.currentCityId.trim()
+        ? src.currentCityId.trim()
+        : base.currentCityId,
     weekendPlan: {
-      saturday: Array.isArray(src?.weekendPlan?.saturday) ? src.weekendPlan.saturday : [],
-      sunday: Array.isArray(src?.weekendPlan?.sunday) ? src.weekendPlan.sunday : [],
+      saturday: dedupeStringIds(src?.weekendPlan?.saturday),
+      sunday: dedupeStringIds(src?.weekendPlan?.sunday),
     },
-    savedSpotIds: Array.isArray(src?.savedSpotIds) ? src.savedSpotIds : [],
-    visitedSpotIds: Array.isArray(src?.visitedSpotIds) ? src.visitedSpotIds : [],
+    savedSpotIds: dedupeStringIds(src?.savedSpotIds),
+    visitedSpotIds: dedupeStringIds(src?.visitedSpotIds),
     packingChecks:
       src?.packingChecks && typeof src.packingChecks === 'object' ? src.packingChecks : {},
     customPackingItems:
@@ -71,9 +89,9 @@ function sanitizeState(src) {
     photoComments:
       src?.photoComments && typeof src.photoComments === 'object' ? src.photoComments : {},
     planNotes: src?.planNotes && typeof src.planNotes === 'object' ? src.planNotes : {},
-    compareSpotIds: Array.isArray(src?.compareSpotIds) ? src.compareSpotIds.slice(0, 3) : [],
+    compareSpotIds: dedupeStringIds(src?.compareSpotIds, 3),
     userNickname: typeof src?.userNickname === 'string' ? src.userNickname : '',
-    likedPhotoIds: Array.isArray(src?.likedPhotoIds) ? src.likedPhotoIds : [],
+    likedPhotoIds: dedupeStringIds(src?.likedPhotoIds),
     customCities: Array.isArray(src?.customCities) ? src.customCities : [],
     customSpots: Array.isArray(src?.customSpots) ? src.customSpots : [],
     activatedCityIds: Array.isArray(src?.activatedCityIds)
@@ -95,14 +113,20 @@ export function loadState() {
 export function saveState(state) {
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(state));
+    return true;
   } catch (err) {
     console.warn('localStorage 保存失败:', err);
+    return false;
   }
 }
 
+let dbPromise = null;
+
 function openDB() {
-  return new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) {
+      dbPromise = null;
       reject(new Error('IndexedDB unavailable'));
       return;
     }
@@ -114,9 +138,23 @@ function openDB() {
         store.createIndex('createdAt', 'createdAt', { unique: false });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
   });
+  return dbPromise;
 }
 
 export async function getAllUserPhotos() {
@@ -181,33 +219,54 @@ export async function deleteUserPhoto(photoId) {
  */
 export function compressImageFile(file, maxSide = 1200, quality = 0.82) {
   return new Promise((resolve, reject) => {
+    const useObjectUrl = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
+    const objectUrl = useObjectUrl ? URL.createObjectURL(file) : null;
+    const cleanup = () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+
+    const decodeAndCompress = (src) => {
+      const img = new Image();
+      img.onerror = () => {
+        cleanup();
+        reject(new Error('图片解码失败'));
+      };
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (width > maxSide || height > maxSide) {
+            if (width >= height) {
+              height = Math.round((height * maxSide) / width);
+              width = maxSide;
+            } else {
+              width = Math.round((width * maxSide) / height);
+              height = maxSide;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch (err) {
+          reject(err);
+        } finally {
+          cleanup();
+        }
+      };
+      img.src = src;
+    };
+
+    if (objectUrl) {
+      decodeAndCompress(objectUrl);
+      return;
+    }
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('读取图片失败'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('图片解码失败'));
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxSide || height > maxSide) {
-          if (width >= height) {
-            height = Math.round((height * maxSide) / width);
-            width = maxSide;
-          } else {
-            width = Math.round((width * maxSide) / height);
-            height = maxSide;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = reader.result;
-    };
+    reader.onload = () => decodeAndCompress(reader.result);
     reader.readAsDataURL(file);
   });
 }

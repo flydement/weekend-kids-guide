@@ -1,9 +1,10 @@
 /**
- * 周末去哪里遛娃 PWA Service Worker (v4.2)
- * - HTML / JS / CSS / JSON：Network-First（联网优先拿最新，离线自动回退缓存）
+ * 周末去哪里遛娃 PWA Service Worker (v4.3)
+ * - HTML 导航请求：Network-First，离线时忽略查询参数回退到 index.html（分享链接离线可开）
+ * - JS / CSS / JSON：Network-First（联网优先拿最新，离线自动回退缓存）
  * - 本地图片资源（assets/）：Cache-First（秒开并支持地下车库/郊野公园弱网浏览）
  */
-const CACHE_NAME = 'weekend-kids-guide-v4.2';
+const CACHE_NAME = 'weekend-kids-guide-v4.3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -44,6 +45,26 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // 页面导航请求：Network-First，离线时支持带 ?city=&spot= 参数的分享链接正常打开
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res && res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          }
+          return res;
+        })
+        .catch(() =>
+          caches
+            .match(request, { ignoreSearch: true })
+            .then((cached) => cached || caches.match('./index.html'))
+        )
+    );
+    return;
+  }
+
   // 静态图片资源走 Cache-First
   if (url.pathname.includes('/assets/') || request.destination === 'image') {
     event.respondWith(
@@ -51,7 +72,7 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
         return fetch(request)
           .then((res) => {
-            if (res && res.ok) {
+            if (res && res.ok && res.type === 'basic') {
               const copy = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
             }
@@ -63,11 +84,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 文档、脚本与样式走 Network-First，保证 GitHub Pages 发布后立刻生效
+  // 脚本、样式与配置走 Network-First，保证 GitHub Pages 发布后立刻生效
   event.respondWith(
     fetch(request)
       .then((res) => {
-        if (res && res.ok) {
+        if (res && res.ok && res.type === 'basic') {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }

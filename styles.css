@@ -1256,9 +1256,10 @@ button {
 
 .plan-item {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 12px;
   border-radius: var(--radius-md);
   background: var(--bg-page);
@@ -2583,6 +2584,10 @@ textarea.form-control {
 }
 
 .comment-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
   background: var(--bg-page);
   border-radius: 10px;
   padding: 7px 10px;
@@ -2964,12 +2969,6 @@ textarea.form-control {
   flex-wrap: wrap;
 }
 
-.plan-item {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}
-
 .plan-item-top {
   display: flex;
   align-items: flex-start;
@@ -3104,13 +3103,6 @@ textarea.form-control {
 }
 
 /* 实景留言删除按钮 */
-.comment-item {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .comment-del-btn {
   border: none;
   background: transparent;

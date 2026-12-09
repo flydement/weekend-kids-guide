@@ -10,16 +10,26 @@
 
 const FONT_STACK = '"PingFang SC", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif';
 
-function loadImage(src) {
+function loadImage(src, timeoutMs = 6000) {
   return new Promise((resolve) => {
     if (!src) {
       resolve(null);
       return;
     }
     const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    if (!/^(data:|blob:)/i.test(String(src))) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onload = () => finish(img);
+    img.onerror = () => finish(null);
     img.src = src;
   });
 }

@@ -10,7 +10,7 @@ import {
 } from './data.js';
 import {
   loadState,
-  saveState,
+  saveState as persistStateToStorage,
   getAllUserPhotos,
   saveUserPhoto,
   deleteUserPhoto,
@@ -58,6 +58,19 @@ let userCoords = null; // { lat, lng } | null
 let currentSharePayload = { text: '', url: '', title: '' };
 let isGeneratingPoster = false;
 let lastModalTriggerEl = null;
+let lastQuotaWarnAt = 0;
+
+function saveState(nextState) {
+  const ok = persistStateToStorage(nextState);
+  if (!ok) {
+    const now = Date.now();
+    if (now - lastQuotaWarnAt > 5000) {
+      lastQuotaWarnAt = now;
+      showToast('⚠️ 浏览器本地存储空间已满，建议先导出数据备份或清理部分自建封面图');
+    }
+  }
+  return ok;
+}
 
 // 轻量内存索引，避免筛选/渲染/跨城搜索时重复 O(N*M) 扫描
 let allSpotsCache = [];
@@ -2192,21 +2205,30 @@ function autoPlanWeekendForCurrentCity() {
     return;
   }
 
-  // 周六优先：户外公园 / 海边 / 游乐场 / 动物园高分点位
-  const outdoorPool = citySpots
-    .filter((s) => s.environment !== 'indoor')
-    .sort((a, b) => (b.rating || 4.8) - (a.rating || 4.8));
-  const satPick =
-    outdoorPool[Math.floor(Math.random() * Math.min(4, outdoorPool.length))] || citySpots[0];
+  const visitedSet = new Set(state.visitedSpotIds || []);
+  const isWarnedSpot = (spot) =>
+    getPhotosForSpot(spot.id).some((p) => (Number(p.rating) || 5) <= 2);
+
+  // 优先过滤含 1-2★ 避雷提醒与已去过的地点，逐级兜底保证总能排班
+  const pickBestFrom = (candidates) => {
+    if (!candidates.length) return null;
+    const safeUnvisited = candidates.filter((s) => !isWarnedSpot(s) && !visitedSet.has(s.id));
+    const safeAll = candidates.filter((s) => !isWarnedSpot(s));
+    const pool = safeUnvisited.length ? safeUnvisited : safeAll.length ? safeAll : candidates;
+    const sorted = [...pool].sort((a, b) => (b.rating || 4.8) - (a.rating || 4.8));
+    return sorted[Math.floor(Math.random() * Math.min(4, sorted.length))];
+  };
+
+  // 周六优先：户外公园 / 海边 / 游乐场 / 动物园高分未去过无避雷点位
+  const outdoorCandidates = citySpots.filter((s) => s.environment !== 'indoor');
+  const satPick = pickBestFrom(outdoorCandidates) || pickBestFrom(citySpots) || citySpots[0];
 
   // 周日优先：全室内空调 / 科博馆 / 海洋馆作为晴雨兜底，且不与周六重复
-  const indoorPool = citySpots
-    .filter((s) => s.id !== satPick.id && (s.environment === 'indoor' || s.category === 'science'))
-    .sort((a, b) => (b.rating || 4.8) - (a.rating || 4.8));
-  const fallbackPool = citySpots.filter((s) => s.id !== satPick.id);
-  const sunPick =
-    indoorPool[Math.floor(Math.random() * Math.min(4, indoorPool.length))] ||
-    fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+  const indoorCandidates = citySpots.filter(
+    (s) => s.id !== satPick.id && (s.environment === 'indoor' || s.category === 'science')
+  );
+  const fallbackCandidates = citySpots.filter((s) => s.id !== satPick.id);
+  const sunPick = pickBestFrom(indoorCandidates) || pickBestFrom(fallbackCandidates);
 
   state.weekendPlan.saturday = [satPick.id];
   state.weekendPlan.sunday = sunPick ? [sunPick.id] : [];
@@ -2216,7 +2238,7 @@ function autoPlanWeekendForCurrentCity() {
   saveState(state);
   updateHeaderCounts();
   renderSavedView();
-  showToast(`✨ 已为${city.name}生成「周六户外 + 周日室内/科普」黄金两天方案！`);
+  showToast(`✨ 已为${city.name}智能排班（优先未去过 & 避开避雷：周六户外 + 周日室内/科普）！`);
 }
 
 function getMergedWeekendPackingItems() {
@@ -2337,7 +2359,7 @@ function exportWeekendPlanIcs() {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Weekend Kids Guide//v4.2//ZH',
+    'PRODID:-//Weekend Kids Guide//v4.3//ZH',
     'CALSCALE:GREGORIAN',
     'X-WR-CALNAME:周末遛娃行程单',
     ...events,
@@ -3800,6 +3822,30 @@ function bindEvents() {
       stepLightbox(1);
       return;
     }
+    // 弹窗打开时约束 Tab 焦点循环，提升键盘无障碍体验
+    if (e.key === 'Tab') {
+      const openModals = document.querySelectorAll('.modal-backdrop.is-open');
+      const topModal = openModals[openModals.length - 1];
+      if (topModal) {
+        const focusables = Array.from(
+          topModal.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !topModal.contains(document.activeElement))) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && (document.activeElement === last || !topModal.contains(document.activeElement))) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+    }
     const tag = document.activeElement?.tagName;
     if (
       (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') ||
@@ -3809,6 +3855,14 @@ function bindEvents() {
       switchView('explore');
       searchInput.focus();
     }
+  });
+
+  // 弱网 / 离线状态友好提示（适配地下车库、郊野公园带娃查攻略）
+  window.addEventListener('offline', () => {
+    showToast('📡 当前已离线，已自动切换至本地缓存浏览模式');
+  });
+  window.addEventListener('online', () => {
+    showToast('🌐 网络已恢复连接');
   });
 
   // 悬浮回顶
