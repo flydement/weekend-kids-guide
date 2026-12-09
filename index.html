@@ -100,9 +100,17 @@
             <button class="hot-chip" data-keyword="免费" type="button">🎟️ 免费放电</button>
           </div>
 
+          <div id="searchHistoryRow" class="search-history-row" aria-label="最近搜索记录" hidden></div>
+
           <div class="hero-quick-actions">
             <button id="openPickerBtn" class="btn btn-primary" type="button">
               🎲 纠结去哪？帮我挑一个
+            </button>
+            <button id="kidProfileBtn" class="btn btn-soft" type="button">
+              👶 设置宝宝档案
+            </button>
+            <button id="applyKidFilterBtn" class="btn btn-mint btn-sm" type="button" hidden>
+              ✨ 按宝宝一键筛选
             </button>
             <button id="locateNearMeBtn" class="btn btn-soft" type="button">
               📍 找离我最近的
@@ -123,6 +131,9 @@
       <div class="scenario-section" aria-label="周末场景一键速配">
         <div id="scenarioGrid" class="scenario-grid"></div>
       </div>
+
+      <!-- 最近浏览足迹快捷条 -->
+      <div id="recentSpotsBar" class="recent-spots-bar" aria-label="最近浏览过的地点" hidden></div>
 
       <!-- 多维筛选器（移动端支持一键折叠，减少首屏高度占用） -->
       <div id="filterPanel" class="filter-panel" aria-label="筛选条件">
@@ -310,6 +321,7 @@
         <div class="planner-toolbar-actions">
           <button id="autoPlanWeekendBtn" class="btn btn-soft btn-sm" type="button">✨ 一键智能排周末</button>
           <button id="exportWeekendIcsBtn" class="btn btn-outline btn-sm" type="button" title="导出本周末两日行程为手机日历 .ics 文件">📅 导出日历</button>
+          <button id="printPlanBtn" class="btn btn-outline btn-sm" type="button" title="打印清爽版两日行程与行前装备清单">🖨️ 打印行程</button>
           <button id="clearWeekendPlanBtn" class="btn btn-ghost btn-sm" type="button">清空排班</button>
         </div>
       </div>
@@ -322,6 +334,7 @@
               <span>Saturday 出发</span>
             </h3>
             <div class="planner-day-head-right">
+              <button id="optimizeSatBtn" class="plan-optimize-btn" type="button" title="按地理坐标自动调整最顺路顺序" hidden>🧭 顺路优化</button>
               <span id="satRouteBadge" class="plan-route-badge" hidden></span>
               <span id="satCount" class="results-summary">0 处</span>
             </div>
@@ -335,6 +348,7 @@
               <span>Sunday 轻松遛</span>
             </h3>
             <div class="planner-day-head-right">
+              <button id="optimizeSunBtn" class="plan-optimize-btn" type="button" title="按地理坐标自动调整最顺路顺序" hidden>🧭 顺路优化</button>
               <span id="sunRouteBadge" class="plan-route-badge" hidden></span>
               <span id="sunCount" class="results-summary">0 处</span>
             </div>
@@ -375,7 +389,7 @@
   </main>
 
   <footer class="site-footer">
-    周末去哪里遛娃 v4.3 · 粤港澳大湾区 6 城深度覆盖 + 全国 12 城 134 处精选（支持语义跨城检索、地图缩放拖拽、智能避坑排班、分时段日历导出与离线分享链接）· 数据均在本地浏览器安全持久保存
+    周末去哪里遛娃 v5.0 · 粤港澳大湾区 6 城深度覆盖 + 全国 12 城 134 处精选（宝宝档案精准适配、顺路路线优化、预算估算、打印行程单、含图全量备份与离线 PWA）· 数据均在本地浏览器安全持久保存
   </footer>
 
   <!-- ==================== 悬浮多地对比托盘 ==================== -->
@@ -499,9 +513,10 @@
         <button class="modal-close" data-close-modal="cityModal" type="button" aria-label="关闭">✕</button>
       </div>
       <div class="modal-body">
-        <p style="margin:0 0 14px; font-size:0.88rem; color:var(--text-secondary);">
+        <p style="margin:0 0 12px; font-size:0.88rem; color:var(--text-secondary);">
           深度覆盖<strong>粤港澳大湾区 6 城（深圳 40 · 广州 20 · 香港 10 · 珠海 8 · 东莞 8 · 惠州 8）</strong>及上海、杭州、北京、成都、南京、苏州，共 <strong>12 城 134 处</strong>，并支持随时新增任意城市。
         </p>
+        <div id="cityOverviewStats" class="city-overview-stats"></div>
         <div id="cityGrid" class="city-sections"></div>
 
         <form id="addCityForm" style="background:var(--bg-page); border:1px solid var(--border-light); border-radius:16px; padding:16px;">
@@ -679,6 +694,57 @@
           ✨ 立即生成今日遛娃方案
         </button>
         <div id="pickerResultArea"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：宝宝档案与偏好设置 ==================== -->
+  <div id="kidProfileModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="kidProfileModalTitle">
+    <div class="modal-dialog is-compact">
+      <div class="modal-header">
+        <h2 id="kidProfileModalTitle" class="modal-title">👶 设置自家宝宝档案 · 一键精准适配</h2>
+        <button class="modal-close" data-close-modal="kidProfileModal" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 14px; font-size:0.86rem; color:var(--text-secondary);">
+          设置一次后，首页「按宝宝一键筛选」、周末智能排班、纠结盲盒与晒图默认娃龄都会自动匹配自家娃需求。
+        </p>
+        <form id="kidProfileForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="kidNicknameInput">宝宝小名（选填）</label>
+              <input id="kidNicknameInput" class="form-control" type="text" placeholder="例如：团子 / 乐乐" maxlength="16" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="kidAgeGroupSelect">宝宝年龄段</label>
+              <select id="kidAgeGroupSelect" class="form-control">
+                <option value="all">不限年龄</option>
+                <option value="0-1">0-1岁（婴儿推车党）</option>
+                <option value="1-3">1-3岁（学步幼童）</option>
+                <option value="3-6">3-6岁（学龄前放电）</option>
+                <option value="6-12">6-12岁（小学探索期）</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">带娃出行刚需偏好</label>
+            <div class="kid-profile-check-row">
+              <label class="filter-chip">
+                <input id="kidStrollerCheck" type="checkbox" /> 👶 必须婴儿推车友好
+              </label>
+              <label class="filter-chip is-mint">
+                <input id="kidFreeCheck" type="checkbox" /> 🎟️ 优先免费好去处
+              </label>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px;">
+            <button id="clearKidProfileBtn" class="btn btn-ghost btn-sm" type="button">清除档案</button>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-outline btn-sm" data-close-modal="kidProfileModal" type="button">取消</button>
+              <button class="btn btn-primary btn-sm" type="submit">💾 保存并适配</button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
   </div>

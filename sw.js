@@ -1,15 +1,17 @@
 /**
- * 周末去哪里遛娃 PWA Service Worker (v4.3)
+ * 周末去哪里遛娃 PWA Service Worker (v5.0)
  * - HTML 导航请求：Network-First，离线时忽略查询参数回退到 index.html（分享链接离线可开）
  * - JS / CSS / JSON：Network-First（联网优先拿最新，离线自动回退缓存）
  * - 本地图片资源（assets/）：Cache-First（秒开并支持地下车库/郊野公园弱网浏览）
  */
-const CACHE_NAME = 'weekend-kids-guide-v4.4';
+const CACHE_NAME = 'weekend-kids-guide-v5.0';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './utils.js',
+  './ics.js',
   './data.js',
   './data_bayarea.js',
   './storage.js',

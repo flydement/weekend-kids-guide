@@ -526,7 +526,8 @@ export async function generateWeekendPlanPoster(
   sunSpots = [],
   packingItems = [],
   planNotes = {},
-  cityName = '深圳'
+  cityName = '深圳',
+  meta = {}
 ) {
   const W = 900;
   const H = 1280;
@@ -571,13 +572,12 @@ export async function generateWeekendPlanPoster(
 
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
   ctx.font = `500 20px ${FONT_STACK}`;
-  ctx.fillText(
-    `周六 ${satSpots.length} 处  ·  周日 ${sunSpots.length} 处  ·  行前装备一键核对不漏带`,
-    84,
-    194
-  );
+  const headerSub = meta.budgetText
+    ? `周六 ${satSpots.length} 处  ·  周日 ${sunSpots.length} 处  ·  ${meta.budgetText}`
+    : `周六 ${satSpots.length} 处  ·  周日 ${sunSpots.length} 处  ·  行前装备一键核对不漏带`;
+  ctx.fillText(fitSingleLine(ctx, headerSub, W - 168), 84, 194);
 
-  const drawDaySection = (startY, dayLabel, subLabel, pillBg, pillFg, cardBg, spots) => {
+  const drawDaySection = (startY, dayLabel, subLabel, pillBg, pillFg, cardBg, spots, routeKm = null) => {
     // 日期胶囊标题
     drawRoundedRect(ctx, 84, startY, 128, 38, 19);
     ctx.fillStyle = pillBg;
@@ -589,6 +589,17 @@ export async function generateWeekendPlanPoster(
     ctx.fillStyle = '#0F172A';
     ctx.font = `800 22px ${FONT_STACK}`;
     ctx.fillText(subLabel, 226, startY + 26);
+
+    if (routeKm != null) {
+      const kmTxt = `🚗 跨点约 ${routeKm.toFixed(1)} km`;
+      ctx.font = `700 16px ${FONT_STACK}`;
+      const kmW = ctx.measureText(kmTxt).width + 26;
+      drawRoundedRect(ctx, W - 84 - kmW, startY + 3, kmW, 32, 16);
+      ctx.fillStyle = routeKm <= 8 ? '#D1FAE5' : '#E0F2FE';
+      ctx.fill();
+      ctx.fillStyle = routeKm <= 8 ? '#047857' : '#0369A1';
+      ctx.fillText(kmTxt, W - 84 - kmW + 13, startY + 24);
+    }
 
     let y = startY + 54;
     if (spots.length === 0) {
@@ -626,8 +637,8 @@ export async function generateWeekendPlanPoster(
 
       ctx.fillStyle = '#475569';
       ctx.font = `500 18px ${FONT_STACK}`;
-      const meta = `${s.district} · ${s.ageLabel} · ${getShortPrice(s)} · 约${s.duration || '2-4小时'}`;
-      ctx.fillText(fitSingleLine(ctx, meta, W - 248), 148, y + 74);
+      const metaLine = `${s.district} · ${s.ageLabel} · ${getShortPrice(s)} · 约${s.duration || '2-4小时'}`;
+      ctx.fillText(fitSingleLine(ctx, metaLine, W - 248), 148, y + 74);
 
       if (note) {
         ctx.fillStyle = pillFg;
@@ -653,7 +664,8 @@ export async function generateWeekendPlanPoster(
     '#E0F2FE',
     '#0369A1',
     '#F4F9FD',
-    satSpots
+    satSpots,
+    meta.satRouteKm ?? null
   );
   curY = drawDaySection(
     curY,
@@ -662,7 +674,8 @@ export async function generateWeekendPlanPoster(
     '#D1FAE5',
     '#047857',
     '#F1FCF7',
-    sunSpots
+    sunSpots,
+    meta.sunRouteKm ?? null
   );
 
   // 底部自动合并行前必带装备清单区

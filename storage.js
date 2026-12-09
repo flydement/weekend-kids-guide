@@ -29,6 +29,14 @@ const DEFAULT_STATE = {
   currentCityId: 'shenzhen',
   savedSpotIds: ['sz-bay-park', 'sz-happy-harbor'],
   visitedSpotIds: ['sz-bay-park'],
+  recentSpotIds: [],
+  searchHistory: [],
+  kidProfile: {
+    nickname: '',
+    ageGroup: 'all',
+    needsStroller: false,
+    preferFree: false,
+  },
   packingChecks: {},
   customPackingItems: {},
   weekendPackingChecks: {},
@@ -46,18 +54,31 @@ const DEFAULT_STATE = {
   activatedCityIds: [...BUILTIN_CITY_IDS],
 };
 
+const VALID_KID_AGES = new Set(['all', '0-1', '1-3', '3-6', '6-12']);
+
 function dedupeStringIds(arr, limit = Infinity) {
   if (!Array.isArray(arr)) return [];
   const seen = new Set();
   const out = [];
   for (const item of arr) {
-    if (typeof item === 'string' && item && !seen.has(item)) {
-      seen.add(item);
-      out.push(item);
+    if (typeof item === 'string' && item.trim() && !seen.has(item.trim())) {
+      const clean = item.trim();
+      seen.add(clean);
+      out.push(clean);
       if (out.length >= limit) break;
     }
   }
   return out;
+}
+
+function sanitizeKidProfile(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    nickname: typeof src.nickname === 'string' ? src.nickname.trim().slice(0, 16) : '',
+    ageGroup: VALID_KID_AGES.has(src.ageGroup) ? src.ageGroup : 'all',
+    needsStroller: Boolean(src.needsStroller),
+    preferFree: Boolean(src.preferFree),
+  };
 }
 
 function sanitizeState(src) {
@@ -76,6 +97,9 @@ function sanitizeState(src) {
     },
     savedSpotIds: dedupeStringIds(src?.savedSpotIds),
     visitedSpotIds: dedupeStringIds(src?.visitedSpotIds),
+    recentSpotIds: dedupeStringIds(src?.recentSpotIds, 6),
+    searchHistory: dedupeStringIds(src?.searchHistory, 6),
+    kidProfile: sanitizeKidProfile(src?.kidProfile),
     packingChecks:
       src?.packingChecks && typeof src.packingChecks === 'object' ? src.packingChecks : {},
     customPackingItems:
@@ -298,20 +322,54 @@ export function buildShareUrl({ spotId, spotIds, satIds, sunIds, cityId }) {
 }
 
 /**
- * 导出用户本地遛娃档案 JSON（收藏、足迹、行程、备注、装备、自定义城市与地点）
+ * 批量恢复备份中的用户实景照片（写入 IndexedDB，降级至 localStorage）
  */
-export function exportBackupJson(state) {
+export async function restoreUserPhotos(photos) {
+  if (!Array.isArray(photos) || photos.length === 0) return 0;
+  const validPhotos = photos.filter(
+    (p) => p && typeof p === 'object' && typeof p.id === 'string' && Array.isArray(p.images) && p.images.length > 0
+  );
+  if (!validPhotos.length) return 0;
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_PHOTOS, 'readwrite');
+      const store = tx.objectStore(STORE_PHOTOS);
+      for (const photo of validPhotos) {
+        store.put(photo);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    return validPhotos.length;
+  } catch {
+    const existing = await getAllUserPhotos();
+    const byId = new Map(existing.map((p) => [p.id, p]));
+    for (const photo of validPhotos) {
+      byId.set(photo.id, photo);
+    }
+    const merged = Array.from(byId.values()).slice(0, 12);
+    localStorage.setItem(`${LS_KEY}_photos`, JSON.stringify(merged));
+    return validPhotos.length;
+  }
+}
+
+/**
+ * 导出用户本地遛娃档案 JSON v5（收藏、足迹、宝宝档案、行程、备注、装备、自定义城市与地点、实景照片）
+ */
+export function exportBackupJson(state, userPhotos = []) {
   const payload = {
     app: 'weekend-kids-guide',
-    version: 4,
+    version: 5,
     exportedAt: new Date().toISOString(),
     data: state,
+    photos: Array.isArray(userPhotos) ? userPhotos : [],
   };
   return JSON.stringify(payload, null, 2);
 }
 
 /**
- * 解析并安全恢复导入的 JSON 备份（兼容 v2 / v3 / v4）
+ * 解析并安全恢复导入的 JSON 备份（兼容 v2 / v3 / v4 / v5，返回 { state, photos }）
  */
 export function parseBackupJson(rawText) {
   const parsed = JSON.parse(rawText);
@@ -319,5 +377,9 @@ export function parseBackupJson(rawText) {
   if (!src || typeof src !== 'object') {
     throw new Error('备份文件格式不正确');
   }
-  return sanitizeState(src);
+  const photos = Array.isArray(parsed?.photos) ? parsed.photos : [];
+  return {
+    state: sanitizeState(src),
+    photos,
+  };
 }

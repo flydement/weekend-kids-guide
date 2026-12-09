@@ -3706,5 +3706,224 @@ body.has-compare-tray .site-footer {
   }
 }
 
+/* ==================== v5.0 宝宝档案、搜索高亮/历史、最近浏览、路线优化与打印模式 ==================== */
+.search-mark {
+  background: var(--bg-sky-soft);
+  color: var(--brand-blue-hover);
+  padding: 0 3px;
+  border-radius: 4px;
+  font-weight: 800;
+}
+
+.search-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.search-history-row[hidden] {
+  display: none;
+}
+
+.search-history-chip {
+  border: 1px solid #cce7f8;
+  background: #f8fcff;
+  color: var(--brand-blue-hover);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: var(--transition);
+}
+
+.search-history-chip:hover {
+  background: var(--bg-sky-soft);
+  border-color: var(--brand-sky);
+}
+
+.search-history-clear {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+
+.search-history-clear:hover {
+  color: var(--brand-coral);
+}
+
+#kidProfileBtn.is-configured {
+  background: var(--bg-mint-soft);
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+#kidProfileBtn.is-configured:hover {
+  background: #a7f3d0;
+}
+
+.kid-profile-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recent-spots-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -6px 0 18px;
+  padding: 10px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.recent-spots-bar[hidden] {
+  display: none;
+}
+
+.recent-spots-label {
+  font-size: 0.79rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.recent-spot-chip {
+  border: 1px solid var(--border-light);
+  background: var(--bg-page);
+  color: var(--text-secondary);
+  border-radius: var(--radius-pill);
+  padding: 4px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: var(--transition);
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-spot-chip:hover {
+  border-color: var(--brand-sky);
+  background: #f0f9ff;
+  color: var(--brand-blue-hover);
+}
+
+.plan-optimize-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid #7dd3fc;
+  background: #f0f9ff;
+  color: var(--brand-blue-hover);
+  font-size: 0.74rem;
+  font-weight: 700;
+  transition: var(--transition);
+}
+
+.plan-optimize-btn[hidden] {
+  display: none;
+}
+
+.plan-optimize-btn:hover {
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
+  color: #ffffff;
+}
+
+.city-overview-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.city-stat-box {
+  background: linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%);
+  border: 1px solid #cce7f8;
+  border-radius: 14px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.city-stat-num {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--brand-blue-hover);
+  line-height: 1.25;
+}
+
+.city-stat-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .city-overview-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .site-header,
+  .site-footer,
+  .compare-tray,
+  .back-to-top-btn,
+  .toast-container,
+  .modal-backdrop,
+  .lightbox-backdrop,
+  .banner-actions,
+  .planner-toolbar-actions,
+  .plan-item-controls,
+  .plan-optimize-btn,
+  #footprintProgressCard,
+  .saved-section-head,
+  #savedSpotsGrid,
+  #weekendPackingCard button {
+    display: none !important;
+  }
+
+  .app-main {
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .section-banner,
+  .planner-day-card,
+  .weekend-packing-card {
+    box-shadow: none !important;
+    border: 1px solid #cbdbe8 !important;
+    background: #ffffff !important;
+    break-inside: avoid;
+  }
+
+  .planner-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 14px !important;
+  }
+
+  .plan-note-input {
+    border: none !important;
+    padding: 2px 0 !important;
+  }
+}
+
 
 
