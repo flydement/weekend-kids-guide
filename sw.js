@@ -4,7 +4,7 @@
  * - JS / CSS / JSON：Network-First（联网优先拿最新，离线自动回退缓存）
  * - 本地图片资源（assets/）：Cache-First（秒开并支持地下车库/郊野公园弱网浏览）
  */
-const CACHE_NAME = 'weekend-kids-guide-v4.3';
+const CACHE_NAME = 'weekend-kids-guide-v4.4';
 const APP_SHELL = [
   './',
   './index.html',
