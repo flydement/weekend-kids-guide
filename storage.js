@@ -46,6 +46,7 @@ const DEFAULT_STATE = {
     sunday: ['sz-science-new'],
   },
   planNotes: {},
+  planSlots: {},
   compareSpotIds: [],
   userNickname: '',
   likedPhotoIds: [],
@@ -113,6 +114,7 @@ function sanitizeState(src) {
     photoComments:
       src?.photoComments && typeof src.photoComments === 'object' ? src.photoComments : {},
     planNotes: src?.planNotes && typeof src.planNotes === 'object' ? src.planNotes : {},
+    planSlots: src?.planSlots && typeof src.planSlots === 'object' ? src.planSlots : {},
     compareSpotIds: dedupeStringIds(src?.compareSpotIds, 3),
     userNickname: typeof src?.userNickname === 'string' ? src.userNickname : '',
     likedPhotoIds: dedupeStringIds(src?.likedPhotoIds),

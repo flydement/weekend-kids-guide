@@ -25,6 +25,7 @@ import {
   generateListPoster,
   generatePhotoCardPoster,
   generateWeekendPlanPoster,
+  generateAchievementPoster,
 } from './poster.js';
 import {
   escapeHtml,
@@ -42,6 +43,9 @@ import {
   estimateWeekendBudget,
 } from './utils.js';
 import { buildWeekendPlanIcs, downloadIcsFile } from './ics.js';
+import { renderCityMapView } from './map.js';
+import { renderCompareTrayView, openCompareModalView } from './compare.js';
+import { renderAchievementModalView } from './stats.js';
 
 const CATEGORY_COVER_FALLBACK = {
   park: 'assets/sz_botanical_park.jpg',
@@ -65,6 +69,7 @@ let mapZoom = 1;
 let mapPanX = 0;
 let mapPanY = 0;
 let mapShowAllLabels = false;
+let mapShowRoutes = true;
 let activeScenarioId = null;
 let activePhotoSpotFilter = 'all';
 let activePhotoRatingFilter = 'all'; // 'all' | 'good' | 'warn'
@@ -869,368 +874,22 @@ function getFilteredSpots() {
    交互式城市地图 v4（片区直跳条 + 真实经纬度比例 + 40 点高密度零重叠 + 侧栏切换）
    ========================================================================== */
 function renderCityMap(spots) {
-  const panel = document.getElementById('cityMapPanel');
-  const isMapMode = exploreDisplayMode === 'map';
-  panel.classList.toggle('is-visible', isMapMode);
-  if (!isMapMode) return;
-
-  const city = getCurrentCity();
-  const allCitySpots = getCitySpots(city.id);
-  const districtBar = document.getElementById('mapDistrictBar');
-  if (districtBar) {
-    const counts = new Map();
-    allCitySpots.forEach((s) => {
-      if (s.district) counts.set(s.district, (counts.get(s.district) || 0) + 1);
-    });
-    const districtEntries = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
-    districtBar.innerHTML = [
-      `<button class="map-district-pill ${filters.district === 'all' ? 'is-active' : ''}" data-map-district="all" type="button">🗺️ 全城 (${allCitySpots.length})</button>`,
-      ...districtEntries.map(
-        ([d, cnt]) =>
-          `<button class="map-district-pill ${filters.district === d ? 'is-active' : ''}" data-map-district="${escapeHtml(d)}" type="button">${escapeHtml(d)} (${cnt})</button>`
-      ),
-    ].join('');
-  }
-
-  const canvasWrap = panel.querySelector('.map-canvas-wrap');
-  const stage = document.getElementById('mapStage');
-  const districtsLayer = document.getElementById('mapDistrictsLayer');
-  const pinsLayer = document.getElementById('mapPinsLayer');
-  const sidebar = document.getElementById('mapSidebar');
-
-  const isDense = spots.length > 24;
-  canvasWrap?.classList.toggle('is-dense', isDense);
-  pinsLayer.classList.toggle('is-dense', isDense);
-
-  applyMapTransform();
-  const labelBtn = document.getElementById('mapToggleLabelsBtn');
-  if (labelBtn) labelBtn.classList.toggle('is-active', mapShowAllLabels);
-  pinsLayer.classList.toggle('show-all-labels', mapShowAllLabels);
-
-  if (!spots.length) {
-    districtsLayer.innerHTML = '';
-    pinsLayer.innerHTML = '';
-    sidebar.innerHTML = `
-      <div style="text-align:center; padding:40px 12px; color:var(--text-muted);">
-        <div style="font-size:2rem; margin-bottom:8px;">🗺️</div>
-        <div style="font-weight:700;">当前筛选条件下暂无地图点位</div>
-      </div>
-    `;
-    return;
-  }
-
-  if (!selectedMapSpotId || !spots.some((s) => s.id === selectedMapSpotId)) {
-    selectedMapSpotId = spots[0].id;
-  }
-
-  // 计算经纬度边界，保持真实东西/南北地理方位
-  const withCoords = spots.map((s, idx) => {
-    if (Array.isArray(s.coords) && s.coords.length === 2) {
-      return { spot: s, lat: s.coords[0], lng: s.coords[1] };
-    }
-    return { spot: s, lat: 22.58 + (idx % 4) * 0.03, lng: 114.02 + Math.floor(idx / 4) * 0.05 };
+  selectedMapSpotId = renderCityMapView({
+    spots,
+    isMapMode: exploreDisplayMode === 'map',
+    city: getCurrentCity(),
+    allCitySpots: getCitySpots(state.currentCityId),
+    filters,
+    state,
+    selectedMapSpotId,
+    mapShowAllLabels,
+    mapShowRoutes,
+    userCoords,
+    categoryCoverFallback: CATEGORY_COVER_FALLBACK,
+    applyMapTransform,
+    getCategoryMeta,
+    getSpotDistanceKm,
   });
-
-  const lats = withCoords.map((c) => c.lat);
-  const lngs = withCoords.map((c) => c.lng);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-  const latSpan = Math.max(0.035, maxLat - minLat);
-  const lngSpan = Math.max(0.035, maxLng - minLng);
-
-  const rawPoints = withCoords.map(({ spot, lat, lng }) => ({
-    spot,
-    x: spots.length === 1 ? 50 : 9 + ((lng - minLng) / lngSpan) * 82,
-    y: spots.length === 1 ? 50 : 88 - ((lat - minLat) / latSpan) * 76,
-  }));
-
-  // 依据实际容器像素尺寸与点位密度计算外接盒最小间距（40 点密集城市在桌面与 390px 移动端均 0 重叠）
-  const stageRect = pinsLayer.getBoundingClientRect();
-  const isNarrow = window.innerWidth <= 430;
-  const isMobile = window.innerWidth <= 760;
-  const canvasW = Math.max(stageRect.width || 0, isMobile ? 320 : 660);
-  const canvasH = Math.max(stageRect.height || 0, isMobile ? (isDense ? 355 : 300) : 430);
-  const pinBoxPx = isDense
-    ? isNarrow
-      ? 26
-      : isMobile
-      ? 27
-      : 32
-    : isNarrow
-    ? 34
-    : isMobile
-    ? 36
-    : 42;
-  const minDx = (pinBoxPx / canvasW) * 100;
-  const minDy = (pinBoxPx / canvasH) * 100;
-
-  const positioned = rawPoints.map((p) => ({ ...p }));
-  for (let iter = 0; iter < 165; iter++) {
-    let moved = false;
-    for (let i = 0; i < positioned.length; i++) {
-      for (let j = i + 1; j < positioned.length; j++) {
-        const a = positioned[i];
-        const b = positioned[j];
-        let dx = b.x - a.x;
-        let dy = b.y - a.y;
-        const ox = minDx - Math.abs(dx);
-        const oy = minDy - Math.abs(dy);
-        if (ox > 0 && oy > 0) {
-          moved = true;
-          if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) {
-            dx = (i % 2 === 0 ? 1 : -1) * 0.5;
-            dy = (j % 2 === 0 ? 1 : -1) * 0.5;
-          }
-          if (ox / minDx < oy / minDy) {
-            const shift = ox * 0.54 * (dx >= 0 ? 1 : -1);
-            a.x = Math.max(5, Math.min(95, a.x - shift));
-            b.x = Math.max(5, Math.min(95, b.x + shift));
-          } else {
-            const shift = oy * 0.54 * (dy >= 0 ? 1 : -1);
-            a.y = Math.max(6, Math.min(94, a.y - shift));
-            b.y = Math.max(6, Math.min(94, b.y + shift));
-          }
-        }
-      }
-    }
-    if (!moved) break;
-  }
-
-  // 片区水印（按片区点位重心生成）
-  const districtGroups = new Map();
-  positioned.forEach(({ spot, x, y }) => {
-    if (!spot.district) return;
-    const g = districtGroups.get(spot.district) || { sx: 0, sy: 0, count: 0 };
-    g.sx += x;
-    g.sy += y;
-    g.count += 1;
-    districtGroups.set(spot.district, g);
-  });
-  districtsLayer.innerHTML = Array.from(districtGroups.entries())
-    .map(([district, g]) => {
-      const cx = Math.max(10, Math.min(90, g.sx / g.count));
-      const cy = Math.max(12, Math.min(92, g.sy / g.count + 7));
-      return `<span class="map-district-tag" style="left:${cx.toFixed(1)}%; top:${cy.toFixed(1)}%;">${escapeHtml(district)}</span>`;
-    })
-    .join('');
-
-  // 若用户已授权定位且在当前城市视野内，展示实时蓝色定位点
-  let userDotHtml = '';
-  if (userCoords) {
-    const ux = 9 + ((userCoords.lng - minLng) / lngSpan) * 82;
-    const uy = 88 - ((userCoords.lat - minLat) / latSpan) * 76;
-    if (ux >= 2 && ux <= 98 && uy >= 2 && uy <= 98) {
-      userDotHtml = `<div class="map-user-dot" style="left:${ux.toFixed(1)}%; top:${uy.toFixed(1)}%;" title="你的当前位置"></div>`;
-    }
-  }
-
-  // 地图标签智能上下避让 & 「显示地名」像素级零重叠排布（标签互不重叠且不遮挡任意相邻地标）
-  const actualPinPx = isDense
-    ? isNarrow
-      ? 21
-      : isMobile
-      ? 22
-      : 26
-    : isNarrow
-    ? 28
-    : isMobile
-    ? 30
-    : 34;
-
-  const pinCenters = positioned.map((item) => ({
-    id: item.spot.id,
-    cx: (item.x / 100) * canvasW,
-    cy: (item.y / 100) * canvasH,
-    r: (actualPinPx * (item.spot.id === selectedMapSpotId ? 1.18 : 1)) / 2 + 3,
-  }));
-
-  const buildTooltipBox = (item, placeBottom, isSelected) => {
-    const cx = (item.x / 100) * canvasW;
-    const cy = (item.y / 100) * canvasH;
-    const scale = isSelected ? 1.18 : 1;
-    const pinHalf = (actualPinPx * scale) / 2;
-    const shortName = getShortName(item.spot.name);
-    const estW = Math.min(isSelected ? 152 : 98, Math.max(48, shortName.length * 13 + 22)) * scale;
-    const tipH = (isSelected ? 26 : 23) * scale + 2;
-    const gap = 7 * scale;
-    let x1 = cx - estW / 2;
-    if (item.x < 19) x1 = cx - pinHalf - estW * 0.1;
-    else if (item.x > 81) x1 = cx + pinHalf + estW * 0.1 - estW;
-    const x2 = x1 + estW;
-    const y1 = placeBottom ? cy + pinHalf + gap : cy - pinHalf - gap - tipH;
-    const y2 = y1 + tipH;
-    return { x1, x2, y1, y2 };
-  };
-
-  const countPinHits = (spotId, box) =>
-    pinCenters.reduce((hits, other) => {
-      if (other.id === spotId) return hits;
-      const hit =
-        !(box.x2 < other.cx - other.r || box.x1 > other.cx + other.r || box.y2 < other.cy - other.r || box.y1 > other.cy + other.r);
-      return hits + (hit ? 1 : 0);
-    }, 0);
-
-  const boxesOverlap = (a, b) => !(a.x2 + 3 < b.x1 || a.x1 > b.x2 + 3 || a.y2 + 3 < b.y1 || a.y1 > b.y2 + 3);
-
-  const pinTipBottomIds = new Set();
-  const visibleLabelIds = new Set();
-  const placedBoxes = [];
-
-  // 先为当前选中地标择优确定上下方向（底部贴边点位自动向上翻转，避免贴近画布底边）
-  const selectedItem = positioned.find((item) => item.spot.id === selectedMapSpotId);
-  if (selectedItem) {
-    const aboveBox = buildTooltipBox(selectedItem, false, true);
-    const belowBox = buildTooltipBox(selectedItem, true, true);
-    const aboveHits = countPinHits(selectedItem.spot.id, aboveBox);
-    const belowHits = countPinHits(selectedItem.spot.id, belowBox);
-    const belowFits = belowBox.y2 <= canvasH + 4;
-    const preferBottom = selectedItem.y < 22 || (belowFits && belowHits < aboveHits);
-    if (preferBottom) pinTipBottomIds.add(selectedItem.spot.id);
-    if (mapShowAllLabels) {
-      visibleLabelIds.add(selectedItem.spot.id);
-      placedBoxes.push(preferBottom ? belowBox : aboveBox);
-    }
-  }
-
-  // 为其余点位确定默认悬停方向，并在开启「🏷️ 地名」时严格筛选零重叠标签
-  const ordered = [...positioned].sort((a, b) => (b.spot.rating || 4.8) - (a.spot.rating || 4.8));
-  for (const item of ordered) {
-    if (item.spot.id === selectedMapSpotId) continue;
-    const aboveBox = buildTooltipBox(item, false, false);
-    const belowBox = buildTooltipBox(item, true, false);
-    const aboveHits = countPinHits(item.spot.id, aboveBox);
-    const belowHits = countPinHits(item.spot.id, belowBox);
-    const belowFits = belowBox.y2 <= canvasH + 4;
-    const defaultBottom = item.y < 22 || (belowFits && belowHits < aboveHits);
-    if (defaultBottom) pinTipBottomIds.add(item.spot.id);
-
-    if (mapShowAllLabels) {
-      const candidates = defaultBottom
-        ? [
-            { bottom: true, box: belowBox, hits: belowHits },
-            { bottom: false, box: aboveBox, hits: aboveHits },
-          ]
-        : [
-            { bottom: false, box: aboveBox, hits: aboveHits },
-            { bottom: true, box: belowBox, hits: belowHits },
-          ];
-      const clearPick = candidates.find(
-        (c) =>
-          c.hits === 0 &&
-          c.box.y1 >= -12 &&
-          c.box.y2 <= canvasH + 30 &&
-          !placedBoxes.some((b) => boxesOverlap(c.box, b))
-      );
-      if (clearPick) {
-        if (clearPick.bottom) pinTipBottomIds.add(item.spot.id);
-        else pinTipBottomIds.delete(item.spot.id);
-        visibleLabelIds.add(item.spot.id);
-        placedBoxes.push(clearPick.box);
-      }
-    }
-  }
-
-  pinsLayer.innerHTML =
-    userDotHtml +
-    positioned
-      .map(({ spot, x, y }) => {
-        const isSelected = spot.id === selectedMapSpotId;
-        const cat = getCategoryMeta(spot.category);
-        const pinClass =
-          spot.environment === 'indoor'
-            ? 'is-indoor'
-            : spot.priceLevel === 'free'
-            ? 'is-free'
-            : '';
-        const edgeClasses = [
-          pinTipBottomIds.has(spot.id) ? 'is-tip-bottom' : '',
-          x < 19 ? 'is-tip-left' : '',
-          x > 81 ? 'is-tip-right' : '',
-          visibleLabelIds.has(spot.id) ? 'has-visible-label' : '',
-        ]
-          .filter(Boolean)
-          .join(' ');
-        const shortName = getShortName(spot.name);
-        return `
-          <button
-            class="map-pin ${pinClass} ${edgeClasses} ${isSelected ? 'is-selected' : ''}"
-            style="left:${x.toFixed(1)}%; top:${y.toFixed(1)}%;"
-            data-map-spot="${escapeHtml(spot.id)}"
-            type="button"
-            aria-label="${escapeHtml(spot.name)}"
-            title="${escapeHtml(spot.name)}"
-          >
-            <span aria-hidden="true">${cat.icon}</span>
-            <span class="map-pin-tooltip">${escapeHtml(shortName)}</span>
-          </button>
-        `;
-      })
-      .join('');
-
-  const activeIdx = Math.max(0, spots.findIndex((s) => s.id === selectedMapSpotId));
-  const activeSpot = spots[activeIdx] || spots[0];
-  const prevSpot = spots[(activeIdx - 1 + spots.length) % spots.length];
-  const nextSpot = spots[(activeIdx + 1) % spots.length];
-  const cover = activeSpot.cover || CATEGORY_COVER_FALLBACK[activeSpot.category] || 'assets/sz_bay_park.jpg';
-  const navUrl = buildNavMapUrl(city.name, activeSpot.name);
-  const isSaved = state.savedSpotIds.includes(activeSpot.id);
-  const inSat = state.weekendPlan.saturday.includes(activeSpot.id);
-  const distKm = getSpotDistanceKm(activeSpot);
-  const alertInfo = getSpotAlert(activeSpot);
-
-  sidebar.innerHTML = `
-    <div>
-      ${
-        spots.length > 1
-          ? `<div class="map-sidebar-nav">
-              <button class="plan-mini-btn" data-map-spot="${escapeHtml(prevSpot.id)}" type="button">‹ 上一个</button>
-              <span>第 ${activeIdx + 1} / ${spots.length} 处</span>
-              <button class="plan-mini-btn" data-map-spot="${escapeHtml(nextSpot.id)}" type="button">下一个 ›</button>
-            </div>`
-          : ''
-      }
-      <img class="map-preview-cover" src="${escapeHtml(cover)}" alt="${escapeHtml(activeSpot.name)}" />
-      <div class="detail-badges-row" style="margin-bottom:8px;">
-        <span class="pill-badge is-blue">📍 ${escapeHtml(activeSpot.district)}</span>
-        <span class="pill-badge is-mint">👶 ${escapeHtml(activeSpot.ageLabel)}</span>
-        ${distKm != null ? `<span class="pill-badge is-blue">距你 ${formatDistanceLabel(distKm)}</span>` : ''}
-      </div>
-      <h3 style="margin:0 0 8px; font-size:1.06rem; font-weight:800; line-height:1.35;">
-        ${escapeHtml(activeSpot.name)}
-      </h3>
-      <p style="margin:0 0 10px; font-size:0.85rem; color:var(--text-secondary);">
-        ${escapeHtml(activeSpot.summary)}
-      </p>
-      ${
-        alertInfo
-          ? `<div class="meta-tag ${alertInfo.isClosed ? 'is-alert' : 'is-indoor'}" style="display:inline-block; margin-bottom:10px;">${escapeHtml(alertInfo.short)}</div>`
-          : ''
-      }
-      <div class="spot-play-preview" style="margin-bottom:10px; min-height:auto;">
-        <strong>玩什么：</strong>${escapeHtml((activeSpot.highlights || [])[0] || activeSpot.summary)}
-      </div>
-      <div style="font-size:0.79rem; color:var(--text-muted);">
-        🚇 ${escapeHtml(activeSpot.transport || '导航搜索地点名称直达')}
-      </div>
-    </div>
-
-    <div style="display:flex; flex-wrap:wrap; gap:7px; padding-top:4px;">
-      <button class="btn btn-primary btn-sm" data-action="open-detail" data-spot-id="${escapeHtml(activeSpot.id)}" type="button">
-        看攻略
-      </button>
-      <a class="btn btn-mint btn-sm" href="${navUrl}" target="_blank" rel="noopener noreferrer">
-        🧭 导航
-      </a>
-      <button class="btn btn-soft btn-sm" data-action="toggle-save" data-spot-id="${escapeHtml(activeSpot.id)}" type="button">
-        ${isSaved ? '♥ 已收藏' : '♡ 收藏'}
-      </button>
-      <button class="btn btn-outline btn-sm" data-quick-sat="${escapeHtml(activeSpot.id)}" type="button">
-        ${inSat ? '✓ 周六已排' : '+ 周六'}
-      </button>
-    </div>
-  `;
 }
 
 /* ==========================================================================
@@ -1575,153 +1234,24 @@ function toggleCompareSpot(spotId) {
 }
 
 function renderCompareTray() {
-  const validIds = (state.compareSpotIds || []).filter((id) => Boolean(getSpotById(id)));
-  if (validIds.length !== (state.compareSpotIds || []).length) {
-    state.compareSpotIds = validIds;
-    saveState(state);
-  }
-
-  const tray = document.getElementById('compareTray');
-  const hasItems = validIds.length > 0;
-  tray.hidden = !hasItems;
-  document.body.classList.toggle('has-compare-tray', hasItems);
-  if (!hasItems) return;
-
-  document.getElementById('compareCountText').textContent = String(validIds.length);
-  document.getElementById('compareTrayChips').innerHTML = validIds
-    .map((id) => {
-      const s = getSpotById(id);
-      return `
-        <button class="compare-chip" data-remove-compare="${escapeHtml(id)}" type="button" title="点击移出对比">
-          <span>${escapeHtml(getShortName(s.name))}</span>
-          <span>✕</span>
-        </button>
-      `;
-    })
-    .join('');
-
-  const openBtn = document.getElementById('openCompareModalBtn');
-  openBtn.disabled = validIds.length < 2;
-  openBtn.textContent = validIds.length < 2 ? '再选 1 处对比' : `开始对比 (${validIds.length})`;
+  renderCompareTrayView({ state, getSpotById, saveState });
 }
 
 function openCompareModal() {
-  const spots = (state.compareSpotIds || []).map(getSpotById).filter(Boolean);
-  if (spots.length < 2) {
-    showToast('请至少选择 2 处遛娃地点再开始横向对比哦 ⚖️');
-    return;
-  }
-
-  const rows = [
-    {
-      label: '📍 片区 & 距离',
-      render: (s) => {
-        const d = getSpotDistanceKm(s);
-        return `${escapeHtml(getCityNameById(s.cityId))} · ${escapeHtml(s.district)}${d != null ? `<br><span style="color:var(--brand-mint); font-weight:700;">距你约 ${formatDistanceLabel(d)}</span>` : ''}`;
-      },
-    },
-    { label: '👶 适合年龄', render: (s) => `<strong>${escapeHtml(s.ageLabel)}</strong><br><span style="color:var(--text-muted); font-size:0.79rem;">${escapeHtml(s.ageNote || '')}</span>` },
-    {
-      label: '🌤️ 天气适应',
-      render: (s) => {
-        const env = getEnvLabel(s.environment);
-        return `<span class="pill-badge ${env.cls}">${env.text}</span>`;
-      },
-    },
-    { label: '💰 费用参考', render: (s) => `<strong style="color:var(--brand-mint);">${escapeHtml(s.priceText)}</strong>` },
-    {
-      label: '⏰ 开放与预约',
-      render: (s) => {
-        const al = getSpotAlert(s);
-        return `${escapeHtml(s.openTime || '全天开放')}${al ? `<br><span class="meta-tag ${al.isClosed ? 'is-alert' : 'is-indoor'}" style="display:inline-block; margin-top:4px;">${escapeHtml(al.short)}</span>` : ''}`;
-      },
-    },
-    { label: '⏱️ 时长 & 人流', render: (s) => `${escapeHtml(s.duration || '2-4小时')}<br><span style="color:var(--text-muted);">人流：${escapeHtml(s.crowdLevel || '适中')}</span>` },
-    { label: '🍼 母婴与推车', render: (s) => `母婴：${escapeHtml(s.facilityDetail?.nursing || '基础配套')}<br>推车：${escapeHtml(s.facilityDetail?.stroller || '友好')}` },
-    { label: '🚇 交通停车', render: (s) => escapeHtml(s.transport || '导航直达') },
-    { label: '💡 避坑提醒', render: (s) => escapeHtml(s.tips || '备齐水杯与防晒装备') },
-    {
-      label: '✅ 快速决定',
-      render: (s) => {
-        const inSat = state.weekendPlan.saturday.includes(s.id);
-        const inSun = state.weekendPlan.sunday.includes(s.id);
-        return `
-          <div style="display:flex; flex-direction:column; gap:6px;">
-            <button class="btn ${inSat ? 'btn-primary' : 'btn-soft'} btn-sm" data-compare-plan="saturday" data-spot-id="${escapeHtml(s.id)}" type="button">${inSat ? '✓ 已安排周六' : '📅 选它去周六'}</button>
-            <button class="btn ${inSun ? 'btn-mint' : 'btn-outline'} btn-sm" data-compare-plan="sunday" data-spot-id="${escapeHtml(s.id)}" type="button">${inSun ? '✓ 已安排周日' : '📅 选它去周日'}</button>
-          </div>
-        `;
-      },
-    },
-  ];
-
-  const body = document.getElementById('compareModalBody');
-  body.innerHTML = `
-    <div class="compare-table-wrap">
-      <table class="compare-table">
-        <thead>
-          <tr>
-            <th class="compare-row-head">对比维度</th>
-            ${spots
-              .map(
-                (s) => `
-              <th class="compare-col-head">
-                <img class="compare-col-cover" src="${escapeHtml(s.cover || CATEGORY_COVER_FALLBACK[s.category])}" alt="${escapeHtml(s.name)}" />
-                <div class="compare-col-title">${escapeHtml(s.name)}</div>
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                  <span class="spot-rating">★ ${(s.rating || 4.8).toFixed(1)}</span>
-                  <button class="btn btn-ghost btn-sm" data-compare-open-detail="${escapeHtml(s.id)}" type="button">看详情</button>
-                </div>
-              </th>
-            `
-              )
-              .join('')}
-          </tr>
-        </thead>
-        <tbody>
-          ${rows
-            .map(
-              (r) => `
-            <tr>
-              <th class="compare-row-head">${r.label}</th>
-              ${spots.map((s) => `<td>${r.render(s)}</td>`).join('')}
-            </tr>
-          `
-            )
-            .join('')}
-        </tbody>
-      </table>
-    </div>
-    <div class="compare-footer-bar">
-      <span style="font-size:0.82rem; color:var(--text-muted);">纠结选哪个？一键复制对比结果发给另一半一起拍板！</span>
-      <button id="copyCompareWechatBtn" class="btn btn-mint btn-sm" type="button">📋 复制对比发给另一半</button>
-    </div>
-  `;
-
-  body.querySelectorAll('[data-compare-plan]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      toggleWeekendPlan(btn.dataset.comparePlan, btn.dataset.spotId);
-      openCompareModal();
-    });
+  openCompareModalView({
+    state,
+    getSpotById,
+    getCityNameById,
+    getSpotDistanceKm,
+    getEnvLabel,
+    categoryCoverFallback: CATEGORY_COVER_FALLBACK,
+    toggleWeekendPlan,
+    openModal,
+    closeModal,
+    openSpotDetail,
+    copyText,
+    showToast,
   });
-
-  body.querySelectorAll('[data-compare-open-detail]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      closeModal('compareModal');
-      openSpotDetail(btn.dataset.compareOpenDetail);
-    });
-  });
-
-  document.getElementById('copyCompareWechatBtn')?.addEventListener('click', () => {
-    const lines = spots.map(
-      (s, i) =>
-        `选项${i + 1}：【${s.district}】${s.name}\n  • 年龄：${s.ageLabel} ｜ 费用：${getShortPrice(s)} ｜ ${getEnvLabel(s.environment).text}\n  • 玩什么：${(s.highlights || [])[0] || s.summary}\n  • 贴士：${s.tips}`
-    );
-    const msg = `⚖️ 【本周末遛娃候选对比】帮看看这 ${spots.length} 个地方周末去哪个更合适？\n\n${lines.join('\n\n')}`;
-    copyText(msg, '已复制对比文案，快发给另一半投票吧 ⚖️');
-  });
-
-  openModal('compareModal');
 }
 
 /* ==========================================================================
@@ -1809,9 +1339,12 @@ function openSpotDetail(spotId, preserveScroll = false) {
     </div>
 
     <div class="detail-block">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
         <h3 style="margin:0;">🚇 交通与停车攻略</h3>
-        <a class="btn btn-mint btn-sm" href="${navUrl}" target="_blank" rel="noopener noreferrer">🧭 高德一键导航</a>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="detailCopyTransportBtn" class="btn btn-soft btn-sm" type="button">📋 复制地址</button>
+          <a class="btn btn-mint btn-sm" href="${navUrl}" target="_blank" rel="noopener noreferrer">🧭 高德一键导航</a>
+        </div>
       </div>
       <div class="facility-box" style="font-size:0.88rem; color:var(--text-secondary);">
         ${escapeHtml(spot.transport || '建议导航地点名称前往，周末提早出发更易停车。')}
@@ -1963,6 +1496,13 @@ function openSpotDetail(spotId, preserveScroll = false) {
   document.getElementById('detailUploadPhotoBtn').addEventListener('click', () => {
     closeModal('spotDetailModal');
     openUploadPhotoModal(spot.id);
+  });
+
+  document.getElementById('detailCopyTransportBtn')?.addEventListener('click', () => {
+    copyText(
+      `${spot.name}（${city.name}·${spot.district}）\n交通停车：${spot.transport || '导航搜索地点名称直达'}`,
+      '已复制地址与交通攻略 📋'
+    );
   });
 
   document.getElementById('detailToggleSaveBtn').addEventListener('click', () => {
@@ -2146,6 +1686,31 @@ function moveWeekendPlanItem(day, spotId, delta) {
   renderSavedView();
 }
 
+function getPlanSlotMeta(spotId) {
+  const slot = state.planSlots?.[spotId] || '';
+  if (slot === 'morning') return { key: 'morning', label: '🌅 上午', cls: 'is-morning', short: '上午·' };
+  if (slot === 'afternoon') return { key: 'afternoon', label: '☀️ 下午', cls: 'is-afternoon', short: '下午·' };
+  if (slot === 'fullday') return { key: 'fullday', label: '🗓️ 全天', cls: 'is-fullday', short: '全天·' };
+  return { key: '', label: '⏱️ 时段', cls: '', short: '' };
+}
+
+function cyclePlanSlot(spotId) {
+  const order = ['', 'morning', 'afternoon', 'fullday'];
+  const cur = state.planSlots?.[spotId] || '';
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  if (!state.planSlots) state.planSlots = {};
+  if (next) {
+    state.planSlots[spotId] = next;
+  } else {
+    delete state.planSlots[spotId];
+  }
+  saveState(state);
+  renderSavedView();
+  if (exploreDisplayMode === 'map') renderCityMap(getFilteredSpots());
+  const meta = getPlanSlotMeta(spotId);
+  showToast(next ? `已设为「${meta.label}」时段 ⏱️` : '已清除该地点时段标记');
+}
+
 function swapWeekendPlanDay(fromDay, spotId) {
   const toDay = fromDay === 'saturday' ? 'sunday' : 'saturday';
   state.weekendPlan[fromDay] = (state.weekendPlan[fromDay] || []).filter((id) => id !== spotId);
@@ -2265,6 +1830,7 @@ function exportWeekendPlanIcs() {
     sunSpots,
     packingItems: getMergedWeekendPackingItems(),
     planNotes: state.planNotes || {},
+    planSlots: state.planSlots || {},
     getCityNameById,
   });
   downloadIcsFile(icsContent, filename);
@@ -2324,8 +1890,9 @@ function renderSavedView() {
         const spotCityName = getCityNameById(s.cityId);
         const navUrl = buildNavMapUrl(spotCityName, s.name);
         const noteVal = state.planNotes?.[s.id] || '';
+        const slotMeta = getPlanSlotMeta(s.id);
         return `
-        <div class="plan-item">
+        <div class="plan-item" draggable="true" data-drag-day="${day}" data-drag-spot="${escapeHtml(s.id)}">
           <div class="plan-item-top">
             <div class="plan-item-info">
               <div class="plan-item-name" data-action="open-detail" data-spot-id="${escapeHtml(s.id)}">
@@ -2336,6 +1903,7 @@ function renderSavedView() {
               </div>
             </div>
             <div class="plan-item-controls">
+              <button class="plan-slot-btn ${slotMeta.cls}" data-cycle-slot="${escapeHtml(s.id)}" type="button" title="点击切换时段（上午/下午/全天）">${slotMeta.label}</button>
               ${idx > 0 ? `<button class="plan-mini-btn" data-move-day="${day}" data-spot-id="${escapeHtml(s.id)}" data-delta="-1" type="button" title="上移">↑</button>` : ''}
               ${idx < spots.length - 1 ? `<button class="plan-mini-btn" data-move-day="${day}" data-spot-id="${escapeHtml(s.id)}" data-delta="1" type="button" title="下移">↓</button>` : ''}
               <button class="plan-mini-btn" data-swap-day="${day}" data-spot-id="${escapeHtml(s.id)}" type="button" title="换到另一天">⇄ ${day === 'saturday' ? '周日' : '周六'}</button>
@@ -2889,8 +2457,9 @@ function buildWeekendPlanWechatText(satSpots, sunSpots, packingItems, cityName, 
     list.length
       ? list
           .map((s, i) => {
+            const slotPrefix = getPlanSlotMeta(s.id).short;
             const note = state.planNotes?.[s.id] ? `（📝 ${state.planNotes[s.id]}）` : '';
-            return `  ${i + 1}. ${s.name}【${s.district} · ${getShortPrice(s)}】${note}`;
+            return `  ${i + 1}. ${slotPrefix}${s.name}【${s.district} · ${getShortPrice(s)}】${note}`;
           })
           .join('\n')
       : '  （留白自由安排）';
@@ -3021,6 +2590,7 @@ async function openShareWeekendPlanModal() {
         satRouteKm: calcDayRouteKm(satSpots),
         sunRouteKm: calcDayRouteKm(sunSpots),
         budgetText: budget.text,
+        planSlots: state.planSlots || {},
       }
     );
     presentShareModal({
@@ -3030,6 +2600,34 @@ async function openShareWeekendPlanModal() {
       text,
       url: shareUrl,
     });
+  });
+}
+
+function openAchievementModal() {
+  const city = getCurrentCity();
+  renderAchievementModalView({
+    state,
+    currentCity: city,
+    allCities: getAllCities(),
+    allSpots: getAllSpots(),
+    userPhotos,
+    categories: CATEGORIES,
+    openModal,
+    onGeneratePoster: async (stats) => {
+      const kidName = state.kidProfile?.nickname || '我们家';
+      await runWithPosterGuard('正在生成亲子遛娃成就战报海报…', async () => {
+        const dataUrl = await generateAchievementPoster(stats, kidName, city.name);
+        const unlockedNames = stats.badges.filter((b) => b.unlocked).map((b) => `${b.icon}${b.title}`).join('、');
+        const text = `🏆 【${kidName}的亲子遛娃成就战报】\n已解锁 ${stats.unlockedCount}/${stats.badges.length} 枚徽章（${stats.rankTitle}）！累计打卡 ${stats.visitedCount} 处遛娃地、收藏 ${stats.savedCount} 处、晒出 ${stats.photoCount} 条真实攻略${unlockedNames ? `。已获徽章：${unlockedNames}` : ''}`;
+        presentShareModal({
+          title: `🏆 分享「${kidName}的亲子遛娃成就战报」`,
+          posterDataUrl: dataUrl,
+          filename: `${kidName}-亲子遛娃成就战报.png`,
+          text,
+          url: buildShareUrl({ cityId: city.id }),
+        });
+      });
+    },
   });
 }
 
@@ -3319,6 +2917,14 @@ function bindEvents() {
     mapShowAllLabels = !mapShowAllLabels;
     renderCityMap(getFilteredSpots());
   });
+  document.getElementById('mapRouteToggleBtn')?.addEventListener('click', () => {
+    mapShowRoutes = !mapShowRoutes;
+    renderCityMap(getFilteredSpots());
+    showToast(mapShowRoutes ? '已开启周六/周日行程路线连线 🧭' : '已隐藏地图行程连线');
+  });
+  document.getElementById('openAchievementsBtn')?.addEventListener('click', () => {
+    openAchievementModal();
+  });
   document.getElementById('mapZoomInBtn')?.addEventListener('click', () => {
     mapZoom = Math.min(1.85, Number((mapZoom + 0.25).toFixed(2)));
     applyMapTransform();
@@ -3530,6 +3136,89 @@ function bindEvents() {
   });
   document.getElementById('autoPlanWeekendBtn')?.addEventListener('click', autoPlanWeekendForCurrentCity);
   document.getElementById('exportWeekendIcsBtn')?.addEventListener('click', exportWeekendPlanIcs);
+
+  // 周末行程卡片原生 HTML5 拖拽排序与跨天拖动
+  const plannerGrid = document.querySelector('.planner-grid');
+  if (plannerGrid) {
+    let dragInfo = null;
+    const clearDragState = () => {
+      plannerGrid.querySelectorAll('.is-dragging').forEach((el) => el.classList.remove('is-dragging'));
+      plannerGrid.querySelectorAll('.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'));
+      dragInfo = null;
+    };
+
+    plannerGrid.addEventListener('dragstart', (e) => {
+      if (e.target.closest('input, button, a')) {
+        e.preventDefault();
+        return;
+      }
+      const item = e.target.closest('.plan-item[data-drag-spot]');
+      if (!item) return;
+      dragInfo = {
+        spotId: item.dataset.dragSpot,
+        fromDay: item.dataset.dragDay,
+      };
+      item.classList.add('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragInfo.spotId);
+      }
+    });
+
+    plannerGrid.addEventListener('dragover', (e) => {
+      if (!dragInfo) return;
+      const dayCard = e.target.closest('.planner-day-card');
+      if (!dayCard) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      plannerGrid.querySelectorAll('.planner-day-card').forEach((c) => {
+        c.classList.toggle('is-drag-over', c === dayCard);
+      });
+    });
+
+    plannerGrid.addEventListener('dragleave', (e) => {
+      const dayCard = e.target.closest('.planner-day-card');
+      if (dayCard && !dayCard.contains(e.relatedTarget)) {
+        dayCard.classList.remove('is-drag-over');
+      }
+    });
+
+    plannerGrid.addEventListener('drop', (e) => {
+      if (!dragInfo) return;
+      const dayCard = e.target.closest('.planner-day-card');
+      if (!dayCard) {
+        clearDragState();
+        return;
+      }
+      e.preventDefault();
+      const targetDay = dayCard.querySelector('#saturdayPlanList') ? 'saturday' : 'sunday';
+      const { spotId, fromDay } = dragInfo;
+      const targetItem = e.target.closest('.plan-item[data-drag-spot]');
+      const targetSpotId = targetItem?.dataset.dragSpot;
+
+      const fromList = [...(state.weekendPlan[fromDay] || [])].filter((id) => id !== spotId);
+      state.weekendPlan[fromDay] = fromList;
+
+      const toList = fromDay === targetDay ? fromList : [...(state.weekendPlan[targetDay] || [])].filter((id) => id !== spotId);
+      if (targetSpotId && targetSpotId !== spotId && toList.includes(targetSpotId)) {
+        const idx = toList.indexOf(targetSpotId);
+        toList.splice(idx, 0, spotId);
+      } else {
+        toList.push(spotId);
+      }
+      state.weekendPlan[targetDay] = toList;
+
+      clearDragState();
+      saveState(state);
+      renderSavedView();
+      if (exploreDisplayMode === 'map') renderCityMap(getFilteredSpots());
+      if (fromDay !== targetDay) {
+        showToast(`已拖动至${targetDay === 'saturday' ? '周六' : '周日'}行程 📅`);
+      }
+    });
+
+    plannerGrid.addEventListener('dragend', clearDragState);
+  }
   document.getElementById('printPlanBtn')?.addEventListener('click', () => {
     const satCount = (state.weekendPlan?.saturday || []).length;
     const sunCount = (state.weekendPlan?.sunday || []).length;
@@ -3626,6 +3315,12 @@ function bindEvents() {
         openShareSpotModal(spotId);
         return;
       }
+    }
+
+    const cycleSlotBtn = e.target.closest('[data-cycle-slot]');
+    if (cycleSlotBtn) {
+      cyclePlanSlot(cycleSlotBtn.dataset.cycleSlot);
+      return;
     }
 
     const moveDayBtn = e.target.closest('[data-move-day]');

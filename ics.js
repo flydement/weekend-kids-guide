@@ -13,11 +13,18 @@ export function escapeIcsText(str) {
     .replace(/,/g, '\\,');
 }
 
+const SLOT_TIME_RANGES = {
+  morning: ['093000', '123000', '上午'],
+  afternoon: ['140000', '173000', '下午'],
+  fullday: ['093000', '163000', '全天'],
+};
+
 export function buildWeekendPlanIcs({
   satSpots = [],
   sunSpots = [],
   packingItems = [],
   planNotes = {},
+  planSlots = {},
   getCityNameById = () => '本城',
   now = new Date(),
 }) {
@@ -34,13 +41,13 @@ export function buildWeekendPlanIcs({
     if (!spots.length) return [];
     const dateStr = fmtDate(dateObj);
     const routeKm = calcDayRouteKm(spots);
-    const slots =
+    const fallbackSlots =
       spots.length === 1
-        ? [['093000', '163000']]
+        ? [['093000', '163000', '']]
         : spots.length === 2
         ? [
-            ['093000', '123000'],
-            ['140000', '173000'],
+            ['093000', '123000', '上午'],
+            ['140000', '173000', '下午'],
           ]
         : spots.map((_, i) => {
             const startH = Math.min(18, 9 + i * 3);
@@ -48,15 +55,17 @@ export function buildWeekendPlanIcs({
             return [
               `${String(startH).padStart(2, '0')}3000`,
               `${String(endH).padStart(2, '0')}3000`,
+              '',
             ];
           });
 
     return spots.map((s, idx) => {
-      const [startT, endT] = slots[idx] || ['140000', '173000'];
+      const customSlot = SLOT_TIME_RANGES[planSlots?.[s.id]];
+      const [startT, endT, slotLabel] = customSlot || fallbackSlots[idx] || ['140000', '173000', ''];
       const spotCity = getCityNameById(s.cityId);
       const location = `${spotCity} ${s.district} ${s.name}`;
       const note = planNotes?.[s.id] ? `📝 出发备注：${planNotes[s.id]}` : '';
-      const prefix = spots.length > 1 ? `第${idx + 1}站·` : '';
+      const prefix = slotLabel ? `${slotLabel}·` : spots.length > 1 ? `第${idx + 1}站·` : '';
       const summary = `🪁 ${dayTitle}${prefix}${getShortName(s.name)}`;
       const lines = [
         `${s.name}（${spotCity} · ${s.district} · ${getShortPrice(s)}）`,
@@ -91,7 +100,7 @@ export function buildWeekendPlanIcs({
   const icsContent = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Weekend Kids Guide//v5.0//ZH',
+    'PRODID:-//Weekend Kids Guide//v6.0//ZH',
     'CALSCALE:GREGORIAN',
     'X-WR-CALNAME:周末遛娃行程单',
     ...events,

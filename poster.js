@@ -631,9 +631,11 @@ export async function generateWeekendPlanPoster(
       ctx.fillText(String(i + 1), 118, y + 44);
       ctx.textAlign = 'left';
 
+      const slotMap = { morning: '上午·', afternoon: '下午·', fullday: '全天·' };
+      const slotPrefix = slotMap[meta.planSlots?.[s.id]] || '';
       ctx.fillStyle = '#0F172A';
       ctx.font = `700 23px ${FONT_STACK}`;
-      ctx.fillText(fitSingleLine(ctx, s.name, W - 248), 148, y + 42);
+      ctx.fillText(fitSingleLine(ctx, `${slotPrefix}${s.name}`, W - 248), 148, y + 42);
 
       ctx.fillStyle = '#475569';
       ctx.font = `500 18px ${FONT_STACK}`;
@@ -715,6 +717,167 @@ export async function generateWeekendPlanPoster(
   ctx.font = `700 19px ${FONT_STACK}`;
   ctx.textAlign = 'right';
   ctx.fillText('🪁 周末去哪里遛娃', W - 84, H - 76);
+  ctx.textAlign = 'left';
+
+  return canvas.toDataURL('image/png');
+}
+
+/**
+ * 5. 生成「家庭遛娃足迹与成就」高清分享海报（900 × 1260 PNG，海洋蓝 × 薄荷绿 × 纯白）
+ */
+export async function generateAchievementPoster(stats, kidName = '我们家', cityName = '深圳') {
+  const W = 900;
+  const H = 1260;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#E0F2FE');
+  bg.addColorStop(0.5, '#F4F9FD');
+  bg.addColorStop(1, '#D1FAE5');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(14, 52, 90, 0.11)';
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 12;
+  drawRoundedRect(ctx, 44, 44, W - 88, H - 88, 32);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.restore();
+
+  // 渐变头图
+  const headerGrad = ctx.createLinearGradient(44, 44, W - 44, 230);
+  headerGrad.addColorStop(0, '#0284C7');
+  headerGrad.addColorStop(1, '#059669');
+  ctx.save();
+  drawRoundedRect(ctx, 44, 44, W - 88, 196, 32);
+  ctx.fillStyle = headerGrad;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = `600 21px ${FONT_STACK}`;
+  ctx.fillText(`🏆 周末去哪里遛娃 · 亲子成长里程碑`, 84, 102);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 38px ${FONT_STACK}`;
+  ctx.fillText(fitSingleLine(ctx, `${kidName}的遛娃成就图鉴`, W - 168), 84, 158);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = `500 20px ${FONT_STACK}`;
+  ctx.fillText(
+    `当前主城：${cityName}  ·  已解锁 ${stats.unlockedCount}/${stats.badges.length} 枚家庭徽章`,
+    84,
+    202
+  );
+
+  // 4 格核心数据
+  const kpis = [
+    { num: String(stats.totalVisited), label: '累计去过', bg: '#E0F2FE', fg: '#0369A1' },
+    { num: String(stats.visitedCitiesCount), label: '探索城市', bg: '#D1FAE5', fg: '#047857' },
+    { num: String(stats.totalSaved), label: '收藏清单', bg: '#E0E7FF', fg: '#4338CA' },
+    { num: String(stats.userPhotosCount), label: '实景分享', bg: '#FFE4E6', fg: '#BE123C' },
+  ];
+  const kw = (W - 168 - 36) / 4;
+  kpis.forEach((k, i) => {
+    const bx = 84 + i * (kw + 12);
+    drawRoundedRect(ctx, bx, 272, kw, 112, 20);
+    ctx.fillStyle = k.bg;
+    ctx.fill();
+    ctx.fillStyle = k.fg;
+    ctx.font = `800 38px ${FONT_STACK}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(k.num, bx + kw / 2, 330);
+    ctx.fillStyle = '#334155';
+    ctx.font = `700 18px ${FONT_STACK}`;
+    ctx.fillText(k.label, bx + kw / 2, 366);
+  });
+  ctx.textAlign = 'left';
+
+  // 徽章墙（2列 × 4行）
+  ctx.fillStyle = '#0284C7';
+  ctx.font = `800 24px ${FONT_STACK}`;
+  ctx.fillText('🏅 家庭遛娃徽章墙', 84, 434);
+
+  const colW = (W - 168 - 16) / 2;
+  const badges = (stats.badges || []).slice(0, 8);
+  badges.forEach((b, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const bx = 84 + col * (colW + 16);
+    const by = 458 + row * 124;
+    drawRoundedRect(ctx, bx, by, colW, 108, 18);
+    ctx.fillStyle = b.unlocked ? '#F0F9FF' : '#F8FAFC';
+    ctx.fill();
+    ctx.strokeStyle = b.unlocked ? '#7DD3FC' : '#E2ECF5';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.font = `36px ${FONT_STACK}`;
+    ctx.fillText(b.icon, bx + 18, by + 64);
+
+    ctx.fillStyle = b.unlocked ? '#0F172A' : '#94A3B8';
+    ctx.font = `800 21px ${FONT_STACK}`;
+    ctx.fillText(fitSingleLine(ctx, b.title, colW - 140), bx + 74, by + 44);
+
+    ctx.fillStyle = b.unlocked ? '#059669' : '#94A3B8';
+    ctx.font = `700 16px ${FONT_STACK}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(b.unlocked ? '✓ 已解锁' : b.progress, bx + colW - 16, by + 43);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = b.unlocked ? '#475569' : '#94A3B8';
+    ctx.font = `500 17px ${FONT_STACK}`;
+    ctx.fillText(fitSingleLine(ctx, b.desc, colW - 92), bx + 74, by + 78);
+  });
+
+  // 玩法品类偏好条
+  const barTop = 980;
+  ctx.fillStyle = '#059669';
+  ctx.font = `800 22px ${FONT_STACK}`;
+  ctx.fillText('🎯 亲子玩法足迹分布', 84, barTop);
+
+  const cats = (stats.categoryStats || []).slice(0, 6);
+  const maxCnt = Math.max(1, ...cats.map((c) => c.count));
+  cats.forEach((c, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const bx = 84 + col * (colW + 16);
+    const by = barTop + 26 + row * 46;
+    ctx.fillStyle = '#334155';
+    ctx.font = `600 18px ${FONT_STACK}`;
+    ctx.fillText(`${c.icon} ${c.label}`, bx, by + 20);
+    drawRoundedRect(ctx, bx + 128, by + 6, colW - 186, 16, 8);
+    ctx.fillStyle = '#E2ECF5';
+    ctx.fill();
+    if (c.count > 0) {
+      const fillW = Math.max(18, ((colW - 186) * c.count) / maxCnt);
+      drawRoundedRect(ctx, bx + 128, by + 6, fillW, 16, 8);
+      ctx.fillStyle = col === 0 ? '#0EA5E9' : '#10B981';
+      ctx.fill();
+    }
+    ctx.fillStyle = '#0F172A';
+    ctx.font = `700 17px ${FONT_STACK}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(`${c.count}处`, bx + colW, by + 20);
+    ctx.textAlign = 'left';
+  });
+
+  // 页脚
+  ctx.strokeStyle = '#E2ECF5';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(84, H - 110); ctx.lineTo(W - 84, H - 110); ctx.stroke();
+  ctx.fillStyle = '#64748B';
+  ctx.font = `500 19px ${FONT_STACK}`;
+  ctx.fillText('记录每一次周末带娃出发 · 一起解锁更多城市宝藏', 84, H - 72);
+  ctx.fillStyle = '#0284C7';
+  ctx.font = `700 19px ${FONT_STACK}`;
+  ctx.textAlign = 'right';
+  ctx.fillText('🪁 周末去哪里遛娃', W - 84, H - 72);
   ctx.textAlign = 'left';
 
   return canvas.toDataURL('image/png');
