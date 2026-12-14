@@ -4194,5 +4194,364 @@ body.has-compare-tray .site-footer {
   }
 }
 
+/* ==========================================================================
+   v7.0 升级样式：智能出行速览、照片墙搜索、双日主题方案、⌘K 命令面板、移动底栏
+   严格纯海蓝 × 薄荷绿 × 纯白 × 珊瑚红 × 靛蓝（零淡黄）
+   ========================================================================== */
+.cmd-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 
+.cmd-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #bae6fd;
+  color: var(--brand-blue-hover);
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
 
+/* 地点详情：智能出行速览条 */
+.detail-smart-brief {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+
+.smart-brief-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+}
+
+.smart-brief-item.is-mint {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.smart-brief-item.is-indigo {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+}
+
+.smart-brief-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--brand-blue-hover);
+}
+
+.smart-brief-item.is-mint .smart-brief-label {
+  color: #047857;
+}
+
+.smart-brief-item.is-indigo .smart-brief-label {
+  color: #4338ca;
+}
+
+.smart-brief-val {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.38;
+}
+
+/* 照片墙关键词搜索框 */
+.photo-search-box {
+  display: flex;
+  align-items: center;
+}
+
+.photo-search-input {
+  width: 210px;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.photo-search-input:focus {
+  outline: none;
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+}
+
+/* 周末行程主题方案模板条 */
+.planner-template-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%);
+  border: 1px solid #bae6fd;
+}
+
+.template-bar-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--brand-blue-hover);
+  margin-right: 4px;
+}
+
+.template-pill-btn {
+  border: 1px solid #bae6fd;
+  background: #ffffff;
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.template-pill-btn:hover {
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22);
+}
+
+/* 全局速搜命令面板 */
+.cmd-modal-card {
+  max-width: 620px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #bae6fd;
+}
+
+.cmd-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.cmd-search-icon {
+  font-size: 1.05rem;
+}
+
+.cmd-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.cmd-list {
+  max-height: 56vh;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cmd-item:hover,
+.cmd-item.is-active {
+  background: #f0f9ff;
+  border-color: #7dd3fc;
+}
+
+.cmd-item-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #e0f2fe;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.cmd-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cmd-item-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-item-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-item-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.cmd-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.cmd-footer-hint {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 9px 16px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.cmd-footer-hint kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+  font-size: 0.7rem;
+  color: var(--text-primary);
+  margin-right: 3px;
+}
+
+/* 移动端底部快捷导航栏 */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .cmd-kbd {
+    display: none;
+  }
+
+  .photo-search-input {
+    width: 100%;
+  }
+
+  body {
+    padding-bottom: 72px;
+  }
+
+  .back-to-top-btn {
+    bottom: 84px;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 95;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid #e0f2fe;
+    box-shadow: 0 -6px 24px rgba(2, 132, 199, 0.08);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mbn-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 4px 2px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: color 0.18s ease, background 0.18s ease;
+  }
+
+  .mbn-item.is-active {
+    color: var(--brand-blue);
+    background: #f0f9ff;
+  }
+
+  .mbn-icon {
+    font-size: 1.1rem;
+    line-height: 1.1;
+  }
+
+  .mbn-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .mbn-badge {
+    position: absolute;
+    top: 1px;
+    right: calc(50% - 20px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--brand-blue);
+    color: #ffffff;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+    font-size: 0.64rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

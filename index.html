@@ -58,6 +58,9 @@
       </nav>
 
       <div class="header-actions">
+        <button id="openQuickJumpBtn" class="btn btn-soft btn-sm cmd-trigger-btn" type="button" title="跨城全局速搜与快捷指令 (Ctrl+K / ⌘K)">
+          <span>🔍</span><span class="btn-label-full"> 速搜</span><kbd class="cmd-kbd">⌘K</kbd>
+        </button>
         <button id="openUploadPhotoBtn" class="btn btn-mint btn-sm" type="button">
           <span>📷</span><span class="btn-label-full"> 发实景照</span><span class="btn-label-short"> 晒图</span>
         </button>
@@ -260,6 +263,9 @@
       <div class="photo-filter-bar">
         <div id="photoSpotFilterChips" class="chip-list"></div>
         <div class="photo-filter-right">
+          <div class="photo-search-box">
+            <input id="photoSearchInput" class="photo-search-input" type="search" placeholder="🔍 搜地点/避坑词（如 停车、推车）" aria-label="搜索实景照片评价" />
+          </div>
           <select id="photoSortSelect" class="sort-select" aria-label="实景墙排序">
             <option value="latest">最新实拍</option>
             <option value="likes">最多有用</option>
@@ -329,6 +335,14 @@
         </div>
       </div>
 
+      <div id="plannerTemplateBar" class="planner-template-bar" aria-label="周末行程主题方案模板">
+        <span class="template-bar-label">🎯 一键套用本城双日方案：</span>
+        <button class="template-pill-btn" data-plan-template="rainy" type="button">🌧️ 雨天室内全托管</button>
+        <button class="template-pill-btn" data-plan-template="free" type="button">💰 0元省钱放电王</button>
+        <button class="template-pill-btn" data-plan-template="nature" type="button">🌿 自然吸氧亲水线</button>
+        <button class="template-pill-btn" data-plan-template="edu" type="button">🔬 寓教于乐研学游</button>
+      </div>
+
       <div class="planner-grid">
         <div class="planner-day-card">
           <div class="planner-day-head">
@@ -392,7 +406,7 @@
   </main>
 
   <footer class="site-footer">
-    周末去哪里遛娃 v6.0 · 粤港澳大湾区 6 城深度覆盖 + 全国 12 城 134 处精选（地图周末路线连线、智能对比优胜徽章、行程时段拖拽排班、亲子成就看板与含图全量备份）· 数据均在本地浏览器安全持久保存
+    周末去哪里遛娃 v7.0 · 粤港澳大湾区 6 城深度覆盖 + 全国 12 城 134 处精选（⌘K 跨城速搜面板、双日主题方案库、智能出行速览、照片墙关键词检索与移动端快捷底栏）· 所有数据保存在本地浏览器
   </footer>
 
   <!-- ==================== 悬浮多地对比托盘 ==================== -->
@@ -752,6 +766,29 @@
     </div>
   </div>
 
+  <!-- ==================== 弹窗：全局快速搜索命令面板 (⌘K / Ctrl+K) ==================== -->
+  <div id="quickJumpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="跨城快速搜索与快捷指令">
+    <div class="modal-dialog cmd-modal-card">
+      <div class="cmd-input-wrap">
+        <span class="cmd-search-icon" aria-hidden="true">🔍</span>
+        <input
+          id="quickJumpInput"
+          class="cmd-input"
+          type="search"
+          placeholder="跨城搜索全部 12 城地点、片区、标签或快捷指令…"
+          autocomplete="off"
+        />
+        <button class="modal-close" data-close-modal="quickJumpModal" type="button" aria-label="关闭速搜">✕</button>
+      </div>
+      <div id="quickJumpList" class="cmd-list" role="listbox"></div>
+      <div class="cmd-footer-hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+        <span><kbd>Enter</kbd> 直达</span>
+        <span><kbd>Esc</kbd> 关闭</span>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 弹窗：亲子足迹与遛娃成就看板 ==================== -->
   <div id="achievementModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="achievementModalTitle">
     <div class="modal-dialog">
@@ -771,6 +808,32 @@
     <button id="lightboxNext" class="lightbox-nav lightbox-next" type="button" aria-label="下一张">›</button>
     <div id="lightboxCounter" class="lightbox-counter">1 / 1</div>
   </div>
+
+  <!-- 移动端底部快捷导航栏（仅 <= 768px 显示） -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="移动端快捷导航">
+    <button class="mbn-item is-active" data-mbn="explore" type="button">
+      <span class="mbn-icon">🧭</span>
+      <span class="mbn-label">探索</span>
+    </button>
+    <button class="mbn-item" data-mbn="map" type="button">
+      <span class="mbn-icon">🗺️</span>
+      <span class="mbn-label">地图</span>
+    </button>
+    <button class="mbn-item" data-mbn="photos" type="button">
+      <span class="mbn-icon">📸</span>
+      <span class="mbn-label">实景墙</span>
+      <span id="mbnPhotoBadge" class="mbn-badge" style="display:none;">0</span>
+    </button>
+    <button class="mbn-item" data-mbn="saved" type="button">
+      <span class="mbn-icon">📅</span>
+      <span class="mbn-label">行程</span>
+      <span id="mbnSavedBadge" class="mbn-badge" style="display:none;">0</span>
+    </button>
+    <button class="mbn-item" data-mbn="achievements" type="button">
+      <span class="mbn-icon">🏆</span>
+      <span class="mbn-label">成就</span>
+    </button>
+  </nav>
 
   <!-- 悬浮回顶 -->
   <button id="backToTopBtn" class="back-to-top-btn" type="button" aria-label="回到顶部" title="回到顶部">↑</button>
